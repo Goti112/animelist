@@ -21,3 +21,14 @@ npm run dev
 | `npm test` | unit and service tests (Vitest) |
 | `npm run test:e2e` | end-to-end tests (Playwright) |
 | `npm run lint` / `npm run typecheck` | static checks |
+
+## End-to-end tests
+
+The e2e suite needs a Postgres database. Locally:
+
+```bash
+export DATABASE_URL=postgres://postgres@127.0.0.1:5432/animelist_e2e
+export BETTER_AUTH_SECRET=<random 16+ chars> BETTER_AUTH_URL=http://localhost:3000 CRON_SECRET=<random 16+ chars>
+npm run db:migrate
+npm run test:e2e
+```
