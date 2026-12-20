@@ -7,6 +7,7 @@ on:
 
 env:
   DATABASE_URL: postgres://postgres:postgres@localhost:5432/animelist
+  TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/animelist
   BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci
   BETTER_AUTH_URL: http://localhost:3000
   CRON_SECRET: ci-cron-secret-ci-cron-secret
