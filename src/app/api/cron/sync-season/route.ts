@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const { season, year } = currentSeason(new Date());
   try {
     // Nobody is waiting on this request, so it can sit out AniList's rate limit.
-    const client = getAniListClient({ maxRetries: 2 });
+    const client = getAniListClient({ maxRetries: 2, timeoutMs: 10_000 });
     return Response.json(await syncSeason(getDb(), client, season, year));
   } catch (error) {
     if (!(error instanceof AniListUnavailableError)) throw error;

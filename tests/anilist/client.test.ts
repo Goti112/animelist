@@ -149,3 +149,19 @@ describe("getAniListClient over HTTP", () => {
     network.mockRestore();
   });
 });
+
+describe("getAniListClient timeouts", () => {
+  it("gives up on a silent AniList within 3 seconds, so pages fall back quickly", async () => {
+    vi.stubEnv("ANILIST_MOCK", "");
+    const network = vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    const started = Date.now();
+    await expect(getAniListClient().getMedia(1)).rejects.toBeInstanceOf(AniListUnavailableError);
+    expect(Date.now() - started).toBeLessThan(3_500);
+    network.mockRestore();
+  }, 15_000);
+});
