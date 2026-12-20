@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "sync-season": {
+      "schedule": "17 4 * * *",
+      "path": "/api/cron/sync-season",
+      "requestMethod": "GET"
+    }
+  }
+}
