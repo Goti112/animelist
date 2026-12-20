@@ -113,8 +113,12 @@ export function createHttpAniListClient({
   };
 }
 
-export function getAniListClient(): AniListClient {
+/**
+ * Fails fast on a rate limit by default so that pages fall back to local data instead of
+ * waiting up to a minute per retry. Background jobs should pass `maxRetries`.
+ */
+export function getAniListClient({ maxRetries = 0 }: { maxRetries?: number } = {}): AniListClient {
   return process.env.ANILIST_MOCK === "1"
     ? createFixtureAniListClient()
-    : createHttpAniListClient();
+    : createHttpAniListClient({ maxRetries });
 }
