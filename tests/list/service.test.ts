@@ -8,6 +8,7 @@ import {
   addToList,
   AnimeNotFoundError,
   getAnimeUserStats,
+  getEntriesFor,
   getUserList,
   incrementProgress,
   InvalidProgressError,
@@ -298,5 +299,21 @@ describe("getAnimeUserStats", () => {
   it("has no average without scores", async () => {
     const stats = await getAnimeUserStats(db, await addAnime(db, 12));
     expect(stats).toEqual({ members: 0, averageX10: null });
+  });
+});
+
+describe("getEntriesFor", () => {
+  it("returns the user's entries among the given shows, by anime id", async () => {
+    const mine = await given(12);
+    await given(12);
+    const theirs = await addAnime(db, 12);
+    await addToList(db, "b", theirs);
+    const entries = await getEntriesFor(db, "a", [mine, theirs]);
+    expect([...entries.keys()]).toEqual([mine]);
+    expect(entries.get(mine)).toMatchObject({ userId: "a", animeId: mine });
+  });
+
+  it("accepts no shows at all", async () => {
+    expect((await getEntriesFor(db, "a", [])).size).toBe(0);
   });
 });
