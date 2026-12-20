@@ -129,3 +129,23 @@ describe("getAniListClient with ANILIST_MOCK=1", () => {
     network.mockRestore();
   });
 });
+
+describe("getAniListClient over HTTP", () => {
+  it("does not wait out a rate limit by default, so pages answer at once", async () => {
+    vi.stubEnv("ANILIST_MOCK", "");
+    const network = vi.spyOn(globalThis, "fetch").mockImplementation(async () => limited());
+    await expect(getAniListClient().getMedia(1)).rejects.toBeInstanceOf(AniListUnavailableError);
+    expect(network).toHaveBeenCalledTimes(1);
+    network.mockRestore();
+  });
+
+  it("retries when the caller asks for it", async () => {
+    vi.stubEnv("ANILIST_MOCK", "");
+    const network = vi.spyOn(globalThis, "fetch").mockImplementation(async () => limited());
+    await expect(getAniListClient({ maxRetries: 2 }).getMedia(1)).rejects.toBeInstanceOf(
+      AniListUnavailableError,
+    );
+    expect(network).toHaveBeenCalledTimes(3);
+    network.mockRestore();
+  });
+});
