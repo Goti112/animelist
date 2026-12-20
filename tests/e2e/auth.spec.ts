@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("sign up, pick a username, see the list, sign-out protection", async ({ page, context }) => {
+test("sign up, pick a username, see the list, sign out", async ({ page, context }) => {
   const id = Date.now();
   await page.goto("/sign-up");
   await page.getByLabel("Email").fill(`user${id}@test.dev`);
@@ -14,7 +14,12 @@ test("sign up, pick a username, see the list, sign-out protection", async ({ pag
   await expect(page).toHaveURL(/\/list/);
   await expect(page.getByText("Your list is empty")).toBeVisible();
 
-  await context.clearCookies();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await page.goto("/list");
   await expect(page).toHaveURL(/\/sign-in/);
+  // The session is gone on the server too, not just hidden in this browser.
+  expect((await context.request.get("/api/auth/get-session")).ok()).toBe(true);
+  expect(await (await context.request.get("/api/auth/get-session")).json()).toBeNull();
 });
