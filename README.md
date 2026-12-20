@@ -22,6 +22,15 @@ npm run dev
 | `npm run test:e2e` | end-to-end tests (Playwright) |
 | `npm run lint` / `npm run typecheck` | static checks |
 
+## Concurrency tests
+
+`npm test` uses an in-memory Postgres, which runs one query at a time. The tests that need real concurrent connections are skipped unless `TEST_DATABASE_URL` points to a Postgres server; each run creates its own database there and drops it afterwards.
+
+```bash
+docker run -d --name animelist-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=animelist -p 127.0.0.1:5433:5432 -v animelist-pgdata:/var/lib/postgresql/data postgres:16
+TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/animelist npm test
+```
+
 ## End-to-end tests
 
 The e2e suite needs a Postgres database. Locally:
