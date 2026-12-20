@@ -1,0 +1,131 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  AniListUnavailableError,
+  createHttpAniListClient,
+  getAniListClient,
+} from "@/server/anilist/client";
+import finished from "./fixtures/frieren.json";
+
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers });
+const found = () => json({ data: { Media: finished } });
+const limited = (headers: Record<string, string> = { "Retry-After": "0" }) =>
+  json({ data: null, errors: [{ message: "Too Many Requests." }] }, 429, headers);
+
+/** Replies in order; a call beyond the last reply fails the test. */
+function fakeFetch(...replies: (() => Response)[]) {
+  return vi.fn<typeof fetch>(async () => {
+    const reply = replies.shift();
+    if (!reply) throw new Error("unexpected extra request");
+    return reply();
+  });
+}
+
+const sentBody = (fetch: ReturnType<typeof fakeFetch>) =>
+  JSON.parse(String(fetch.mock.calls[0][1]?.body)) as {
+    query: string;
+    variables: Record<string, unknown>;
+  };
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+describe("createHttpAniListClient", () => {
+  it("returns the media for an id", async () => {
+    const fetch = fakeFetch(found);
+    expect(await createHttpAniListClient({ fetch }).getMedia(154587)).toEqual(finished);
+    expect(sentBody(fetch).variables).toEqual({ id: 154587 });
+  });
+
+  it("returns null when AniList answers 404", async () => {
+    const fetch = fakeFetch(() => json({ data: { Media: null }, errors: [{ status: 404 }] }, 404));
+    expect(await createHttpAniListClient({ fetch }).getMedia(1)).toBeNull();
+  });
+
+  it("searches non-adult anime", async () => {
+    const fetch = fakeFetch(() => json({ data: { Page: { media: [finished] } } }));
+    expect(await createHttpAniListClient({ fetch }).search("frieren", 5)).toEqual([finished]);
+    const { query, variables } = sentBody(fetch);
+    expect(variables).toEqual({ search: "frieren", perPage: 5 });
+    expect(query).toContain("type: ANIME");
+    expect(query).toContain("isAdult: false");
+  });
+
+  it("returns a season page and whether more follow", async () => {
+    const fetch = fakeFetch(() =>
+      json({ data: { Page: { pageInfo: { hasNextPage: true }, media: [finished] } } }),
+    );
+    expect(await createHttpAniListClient({ fetch }).getSeason("FALL", 2023, 2)).toEqual({
+      media: [finished],
+      hasNextPage: true,
+    });
+    expect(sentBody(fetch).variables).toEqual({ season: "FALL", year: 2023, page: 2 });
+  });
+
+  it("retries after a 429", async () => {
+    const fetch = fakeFetch(limited, found);
+    expect(await createHttpAniListClient({ fetch }).getMedia(154587)).toEqual(finished);
+  });
+
+  it("waits 60 seconds when a 429 has no Retry-After", async () => {
+    vi.useFakeTimers();
+    const fetch = fakeFetch(() => limited({}), found);
+    const result = createHttpAniListClient({ fetch }).getMedia(154587);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await result).toEqual(finished);
+  });
+
+  it("gives up once maxRetries is spent", async () => {
+    const fetch = fakeFetch(limited, limited, limited);
+    const client = createHttpAniListClient({ fetch, maxRetries: 2 });
+    await expect(client.getMedia(1)).rejects.toBeInstanceOf(AniListUnavailableError);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["a 500", () => json({}, 500)],
+    ["a 403, sent when the API is disabled", () => json({ data: null }, 403)],
+    ["a body that is not JSON", () => new Response("<html>")],
+    ["a 200 without data", () => json({ data: null, errors: [{ message: "x" }] })],
+    [
+      "a network error",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+  ])("reports AniList as unavailable on %s", async (_name, reply) => {
+    const client = createHttpAniListClient({ fetch: fakeFetch(reply) });
+    await expect(client.getMedia(1)).rejects.toBeInstanceOf(AniListUnavailableError);
+  });
+
+  it("reports AniList as unavailable when it never answers", async () => {
+    const hanging: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    const client = createHttpAniListClient({ fetch: hanging, timeoutMs: 5 });
+    await expect(client.getMedia(1)).rejects.toBeInstanceOf(AniListUnavailableError);
+  });
+});
+
+describe("getAniListClient with ANILIST_MOCK=1", () => {
+  it("serves the fixtures without touching the network", async () => {
+    vi.stubEnv("ANILIST_MOCK", "1");
+    const network = vi.spyOn(globalThis, "fetch");
+    const client = getAniListClient();
+    expect(await client.getMedia(154587)).toEqual(finished);
+    expect(await client.getMedia(1)).toBeNull();
+    expect((await client.search("FRIEREN")).map((m) => m.id)).toEqual([154587]);
+    expect(await client.search("no such show")).toEqual([]);
+    expect(await client.getSeason("FALL", 2023, 1)).toEqual({
+      media: [finished],
+      hasNextPage: false,
+    });
+    expect(network).not.toHaveBeenCalled();
+    network.mockRestore();
+  });
+});
