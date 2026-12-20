@@ -1,4 +1,4 @@
-import { and, avg, count, desc, eq, type SQL, sql } from "drizzle-orm";
+import { and, avg, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import { type Anime, anime, type ListEntry, listEntries, type ListStatus } from "@/db/schema";
@@ -212,6 +212,20 @@ export async function getUserList(
     .where(and(eq(listEntries.userId, userId), status && eq(listEntries.status, status)))
     .orderBy(desc(listEntries.updatedAt), desc(listEntries.id));
   return rows.map((row) => ({ ...row.entry, anime: row.anime }));
+}
+
+/** The user's entries among `animeIds`, keyed by anime id. */
+export async function getEntriesFor(
+  db: Db,
+  userId: string,
+  animeIds: number[],
+): Promise<Map<number, ListEntry>> {
+  if (!animeIds.length) return new Map();
+  const rows = await db
+    .select()
+    .from(listEntries)
+    .where(and(eq(listEntries.userId, userId), inArray(listEntries.animeId, animeIds)));
+  return new Map(rows.map((row) => [row.animeId, row]));
 }
 
 export async function getAnimeUserStats(
