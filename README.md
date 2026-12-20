@@ -82,7 +82,15 @@ npm run test:e2e
 
 ## Deployment
 
-Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally the Google variables. Apply migrations to production with `vercel env pull .env.production.local --environment production` and `npx dotenv -e .env.production.local -- npm run db:migrate`, or by exporting its `DATABASE_URL_UNPOOLED` as `DATABASE_URL` for the command. The season sync is declared under `schedules` in `vercel.json` and runs daily at 04:17 UTC.
+Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally the Google variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production over Neon's direct (unpooled) connection:
+
+```bash
+vercel env pull .env.production.local --environment production
+(set -a && . ./.env.production.local && DATABASE_URL=$DATABASE_URL_UNPOOLED npm run db:migrate)
+rm .env.production.local
+```
+
+The season sync is declared under `schedules` in `vercel.json` and runs daily at 04:17 UTC.
 
 ## Roadmap
 
