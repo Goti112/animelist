@@ -1,0 +1,243 @@
+import { and, avg, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
+import type { Db } from "@/db/client";
+import { type Anime, anime, type ListEntry, listEntries, type ListStatus } from "@/db/schema";
+import { parseScore } from "./score";
+
+// Every mutation is scoped by (userId, animeId); none takes an entry id. Those that need an
+// existing entry return null when the show is not on the user's list.
+
+const MAX_PROGRESS = 100_000;
+
+export class AnimeNotFoundError extends Error {
+  override name = "AnimeNotFoundError";
+}
+
+export class InvalidProgressError extends Error {
+  override name = "InvalidProgressError";
+}
+
+export type ListEntryWithAnime = ListEntry & { anime: Anime };
+
+/** Today in UTC, as stored in `date` columns. */
+const today = () => new Date().toISOString().slice(0, 10);
+
+const ownEntry = (userId: string, animeId: number) =>
+  and(eq(listEntries.userId, userId), eq(listEntries.animeId, animeId));
+
+/** The show's episode count, or null while unknown. */
+async function getEpisodes(db: Db, animeId: number): Promise<number | null> {
+  const [row] = await db
+    .select({ episodes: anime.episodes })
+    .from(anime)
+    .where(eq(anime.id, animeId));
+  if (!row) throw new AnimeNotFoundError(`No anime with id ${animeId}`);
+  return row.episodes;
+}
+
+type EntryChanges = PgUpdateSetSource<typeof listEntries>;
+
+async function updateEntry(
+  db: Db,
+  userId: string,
+  animeId: number,
+  changes: EntryChanges,
+): Promise<ListEntry | null> {
+  const [row] = await db
+    .update(listEntries)
+    .set({ ...changes, updatedAt: sql`now()` })
+    .where(ownEntry(userId, animeId))
+    .returning();
+  return row ?? null;
+}
+
+/**
+ * Column changes for moving an entry to `next` episodes: reaching the last one completes the
+ * show and progress on a planned show starts it. Evaluated by Postgres against the locked row,
+ * so concurrent updates can't lose a step.
+ */
+function progressChanges(next: SQL, episodes: number | null) {
+  const { status, startedAt, finishedAt } = listEntries;
+  const starts = sql`${status} = 'planning' AND ${next} > 0`;
+  const started = sql`CASE WHEN ${starts} THEN COALESCE(${startedAt}, ${today()}::date) ELSE ${startedAt} END`;
+  const watching = sql`CASE WHEN ${starts} THEN 'watching' ELSE ${status} END`;
+  if (episodes === null) return { progress: next, status: watching, startedAt: started };
+
+  const capped = sql`LEAST(${next}, ${episodes}::int)`;
+  const completes = sql`${next} >= ${episodes}::int`;
+  return {
+    progress: capped,
+    status: sql`CASE WHEN ${completes} THEN 'completed' WHEN ${starts} THEN 'watching' ELSE ${status} END`,
+    startedAt: started,
+    finishedAt: sql`CASE WHEN ${completes} THEN COALESCE(${finishedAt}, ${today()}::date) ELSE ${finishedAt} END`,
+  };
+}
+
+/** Idempotent: an existing entry is returned unchanged. */
+export async function addToList(
+  db: Db,
+  userId: string,
+  animeId: number,
+  status: ListStatus = "planning",
+): Promise<ListEntry> {
+  const episodes = await getEpisodes(db, animeId);
+  const [row] = await db
+    .insert(listEntries)
+    .values({
+      userId,
+      animeId,
+      status,
+      progress: status === "completed" ? (episodes ?? 0) : 0,
+      startedAt: status === "watching" ? today() : null,
+      finishedAt: status === "completed" ? today() : null,
+    })
+    // A no-op update, because DO NOTHING would not return the existing row.
+    .onConflictDoUpdate({ target: [listEntries.userId, listEntries.animeId], set: { userId } })
+    .returning();
+  return row;
+}
+
+export async function setStatus(
+  db: Db,
+  userId: string,
+  animeId: number,
+  status: ListStatus,
+): Promise<ListEntry | null> {
+  const changes: EntryChanges = { status };
+  if (status === "completed") {
+    const episodes = await getEpisodes(db, animeId);
+    if (episodes !== null) changes.progress = episodes;
+    changes.finishedAt = sql`COALESCE(${listEntries.finishedAt}, ${today()}::date)`;
+  }
+  if (status === "watching") {
+    changes.startedAt = sql`COALESCE(${listEntries.startedAt}, ${today()}::date)`;
+  }
+  // Otherwise finishing it later would keep the old date.
+  if (status === "watching" || status === "planning") changes.finishedAt = null;
+  return updateEntry(db, userId, animeId, changes);
+}
+
+/** Adds one episode in a single atomic statement, creating the entry if there is none. */
+export async function incrementProgress(
+  db: Db,
+  userId: string,
+  animeId: number,
+): Promise<ListEntry> {
+  const episodes = await getEpisodes(db, animeId);
+  const completes = episodes !== null && episodes <= 1;
+  const [row] = await db
+    .insert(listEntries)
+    .values({
+      userId,
+      animeId,
+      status: completes ? "completed" : "watching",
+      progress: 1,
+      startedAt: today(),
+      finishedAt: completes ? today() : null,
+    })
+    .onConflictDoUpdate({
+      target: [listEntries.userId, listEntries.animeId],
+      set: {
+        ...progressChanges(sql`(${listEntries.progress} + 1)`, episodes),
+        updatedAt: sql`now()`,
+      },
+    })
+    .returning();
+  return row;
+}
+
+export async function setProgress(
+  db: Db,
+  userId: string,
+  animeId: number,
+  n: number,
+): Promise<ListEntry | null> {
+  if (!Number.isInteger(n) || n < 0 || n > MAX_PROGRESS) {
+    throw new InvalidProgressError("Progress must be a whole number of episodes");
+  }
+  const episodes = await getEpisodes(db, animeId);
+  return updateEntry(db, userId, animeId, progressChanges(sql`${n}::int`, episodes));
+}
+
+export async function setScore(
+  db: Db,
+  userId: string,
+  animeId: number,
+  input: unknown,
+): Promise<ListEntry | null> {
+  return updateEntry(db, userId, animeId, { scoreX10: parseScore(input) });
+}
+
+export interface CategoryScoresInput {
+  story?: unknown;
+  animation?: unknown;
+  music?: unknown;
+  characters?: unknown;
+}
+
+/** Categories left out (or undefined) keep their score; null clears it. */
+export async function setCategoryScores(
+  db: Db,
+  userId: string,
+  animeId: number,
+  input: CategoryScoresInput,
+): Promise<ListEntry | null> {
+  const parse = (value: unknown) => (value === undefined ? undefined : parseScore(value));
+  return updateEntry(db, userId, animeId, {
+    storyX10: parse(input.story),
+    animationX10: parse(input.animation),
+    musicX10: parse(input.music),
+    charactersX10: parse(input.characters),
+  });
+}
+
+/** Whether there was an entry to remove. */
+export async function removeFromList(db: Db, userId: string, animeId: number): Promise<boolean> {
+  const removed = await db
+    .delete(listEntries)
+    .where(ownEntry(userId, animeId))
+    .returning({ id: listEntries.id });
+  return removed.length > 0;
+}
+
+export async function getUserList(
+  db: Db,
+  userId: string,
+  { status }: { status?: ListStatus } = {},
+): Promise<ListEntryWithAnime[]> {
+  const rows = await db
+    .select({ entry: listEntries, anime })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(and(eq(listEntries.userId, userId), status && eq(listEntries.status, status)))
+    .orderBy(desc(listEntries.updatedAt), desc(listEntries.id));
+  return rows.map((row) => ({ ...row.entry, anime: row.anime }));
+}
+
+/** The user's entries among `animeIds`, keyed by anime id. */
+export async function getEntriesFor(
+  db: Db,
+  userId: string,
+  animeIds: number[],
+): Promise<Map<number, ListEntry>> {
+  if (!animeIds.length) return new Map();
+  const rows = await db
+    .select()
+    .from(listEntries)
+    .where(and(eq(listEntries.userId, userId), inArray(listEntries.animeId, animeIds)));
+  return new Map(rows.map((row) => [row.animeId, row]));
+}
+
+export async function getAnimeUserStats(
+  db: Db,
+  animeId: number,
+): Promise<{ members: number; averageX10: number | null }> {
+  const [row] = await db
+    .select({ members: count(), average: avg(listEntries.scoreX10) })
+    .from(listEntries)
+    .where(eq(listEntries.animeId, animeId));
+  return {
+    members: row.members,
+    averageX10: row.average === null ? null : Math.round(Number(row.average)),
+  };
+}
