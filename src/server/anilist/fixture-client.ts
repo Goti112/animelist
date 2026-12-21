@@ -1,6 +1,6 @@
-import frieren from "../../../tests/anilist/fixtures/frieren.json";
-import onePiece from "../../../tests/anilist/fixtures/one-piece.json";
-import userList from "../../../tests/import/fixtures/anilist-user-list.json";
+import frieren from "../../../tests/anilist/fixtures/frieren.json" with { type: "json" };
+import onePiece from "../../../tests/anilist/fixtures/one-piece.json" with { type: "json" };
+import userList from "../../../tests/import/fixtures/anilist-user-list.json" with { type: "json" };
 import type { AniListClient, AniListListEntry, AniListMedia } from "./client";
 
 const MEDIA: AniListMedia[] = [frieren, onePiece];

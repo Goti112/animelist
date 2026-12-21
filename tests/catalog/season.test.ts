@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { start } from "workflow/api";
 import { GET } from "@/app/api/cron/sync-season/route";
-import { type Db, setDb } from "@/db/client";
+import type { Db } from "@/db/client";
 import { anime } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
 import { unusedAniList } from "../helpers/anilist";
 import { type AniListClient, type AniListMedia } from "@/server/anilist/client";
-import { currentSeason, syncSeason } from "@/server/catalog/season";
+import { currentSeason, syncSeasonPage } from "@/server/catalog/season";
+import { seasonSyncWorkflow } from "@/workflows/season";
 import frieren from "../anilist/fixtures/frieren.json";
+
+vi.mock("workflow/api", () => ({ start: vi.fn() }));
 
 let db: Db;
 
@@ -15,21 +19,6 @@ beforeEach(async () => {
 });
 
 const media = (id: number): AniListMedia => ({ ...frieren, id, idMal: null });
-
-/** Serves `pages` in order; asking past the last one fails the test. */
-function seasonClient(pages: AniListMedia[][]) {
-  const requests: unknown[][] = [];
-  const client: AniListClient = {
-    ...unusedAniList,
-    async getSeason(...args) {
-      requests.push(args);
-      const page = args[2];
-      if (page > pages.length) throw new Error(`unexpected page ${page}`);
-      return { media: pages[page - 1], hasNextPage: page < pages.length };
-    },
-  };
-  return { client, requests };
-}
 
 describe("currentSeason", () => {
   it.each([
@@ -46,20 +35,23 @@ describe("currentSeason", () => {
   });
 });
 
-describe("syncSeason", () => {
-  it("stores every page and stops at the last one", async () => {
-    const { client, requests } = seasonClient([[media(1), media(2)], [media(3)]]);
-    expect(await syncSeason(db, client, "WINTER", 2027)).toEqual({ upserted: 3 });
-    expect(requests).toEqual([
-      ["WINTER", 2027, 1],
-      ["WINTER", 2027, 2],
-    ]);
-    expect(await db.select().from(anime)).toHaveLength(3);
-  });
-
-  it("stops at maxPages", async () => {
-    const { client } = seasonClient([[media(1)], [media(2)], [media(3)]]);
-    expect(await syncSeason(db, client, "WINTER", 2027, { maxPages: 2 })).toEqual({ upserted: 2 });
+describe("syncSeasonPage", () => {
+  it("stores one page and says whether there are more", async () => {
+    const getSeason = vi.fn<AniListClient["getSeason"]>(async (_season, _year, page) => ({
+      media: page === 1 ? [media(1), media(2)] : [media(3)],
+      hasNextPage: page === 1,
+    }));
+    const client = { ...unusedAniList, getSeason };
+    expect(await syncSeasonPage(db, client, "WINTER", 2027, 1)).toEqual({
+      upserted: 2,
+      hasNextPage: true,
+    });
+    expect(getSeason).toHaveBeenCalledExactlyOnceWith("WINTER", 2027, 1);
+    expect(await db.select().from(anime)).toHaveLength(2);
+    expect(await syncSeasonPage(db, client, "WINTER", 2027, 2)).toEqual({
+      upserted: 1,
+      hasNextPage: false,
+    });
   });
 });
 
@@ -73,22 +65,19 @@ describe("GET /api/cron/sync-season", () => {
     );
 
   beforeEach(() => {
-    setDb(db);
+    vi.mocked(start).mockReset();
     vi.stubEnv("CRON_SECRET", SECRET);
-    vi.stubEnv("ANILIST_MOCK", "1");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2023-10-15T00:00:00Z") });
   });
 
   afterEach(() => {
-    setDb(undefined);
     vi.unstubAllEnvs();
     vi.useRealTimers();
-    vi.restoreAllMocks();
   });
 
   it.each([undefined, "Bearer wrong", SECRET])("rejects authorization %s", async (header) => {
     expect((await call(header)).status).toBe(401);
-    expect(await db.select().from(anime)).toHaveLength(0);
+    expect(start).not.toHaveBeenCalled();
   });
 
   it("rejects everything when CRON_SECRET is not configured", async () => {
@@ -96,16 +85,11 @@ describe("GET /api/cron/sync-season", () => {
     expect((await call("Bearer undefined")).status).toBe(401);
   });
 
-  it("syncs the current season", async () => {
+  it("starts the season sync", async () => {
+    vi.mocked(start).mockResolvedValue({ runId: "run-1" } as never);
     const response = await call(`Bearer ${SECRET}`);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ upserted: 1 });
-    expect((await db.select().from(anime))[0].anilistId).toBe(frieren.id);
-  });
-
-  it("answers 503 when AniList is down", async () => {
-    vi.stubEnv("ANILIST_MOCK", "");
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 500 }));
-    expect((await call(`Bearer ${SECRET}`)).status).toBe(503);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ runId: "run-1" });
+    expect(start).toHaveBeenCalledExactlyOnceWith(seasonSyncWorkflow, ["FALL", 2023]);
   });
 });

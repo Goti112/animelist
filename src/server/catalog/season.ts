@@ -15,21 +15,14 @@ export function currentSeason(date: Date): { season: Season; year: number } {
   };
 }
 
-export async function syncSeason(
+export async function syncSeasonPage(
   db: Db,
   client: AniListClient,
   season: Season,
   year: number,
-  { maxPages = 10 }: { maxPages?: number } = {},
-): Promise<{ upserted: number }> {
-  let upserted = 0;
-  for (let page = 1; page <= maxPages; page++) {
-    const { media, hasNextPage } = await client.getSeason(season, year, page);
-    for (const item of media) {
-      await upsertAnime(db, mapMedia(item));
-      upserted++;
-    }
-    if (!hasNextPage) break;
-  }
-  return { upserted };
+  page: number,
+): Promise<{ upserted: number; hasNextPage: boolean }> {
+  const { media, hasNextPage } = await client.getSeason(season, year, page);
+  for (const item of media) await upsertAnime(db, mapMedia(item));
+  return { upserted: media.length, hasNextPage };
 }

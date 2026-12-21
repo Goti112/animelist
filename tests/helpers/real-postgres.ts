@@ -22,9 +22,10 @@ export async function createRealTestDb(serverUrl: string) {
 
   return {
     db: db as unknown as Db,
+    url: url.href,
     async drop() {
       await pool.end();
-      await admin.query(`DROP DATABASE ${name}`);
+      await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
       await admin.end();
     },
   };
