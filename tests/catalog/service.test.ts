@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { anime } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
+import { unusedAniList } from "../helpers/anilist";
 import {
   type AniListClient,
   type AniListMedia,
@@ -40,6 +41,7 @@ function media(id: number, romaji: string, extra: Partial<AniListMedia> = {}): A
 function fakeClient(items: AniListMedia[], { down = false } = {}) {
   const calls = { getMedia: 0, search: 0 };
   const client: AniListClient = {
+    ...unusedAniList,
     async getMedia(id) {
       calls.getMedia++;
       if (down) throw new AniListUnavailableError("down");
