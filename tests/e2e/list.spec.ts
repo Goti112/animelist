@@ -1,19 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-
-async function signUp(page: Page) {
-  const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  // Better Auth allows 3 sign-ups per IP every 10 seconds; each test acts as its own visitor.
-  const ip = Array.from({ length: 4 }, () => Math.floor(Math.random() * 254) + 1).join(".");
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
-  await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(`list${id}@test.dev`);
-  await page.getByLabel("Password").fill("correct-horse-battery");
-  await page.getByRole("button", { name: "Sign up" }).click();
-  await expect(page).toHaveURL(/\/onboarding/);
-  await page.getByLabel("Username").fill(`l${id}`);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/list/);
-}
+import { signUp } from "./sign-up";
 
 async function openFromSearch(page: Page, query: string, title: RegExp) {
   await page.goto("/search");

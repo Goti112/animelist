@@ -8,3 +8,7 @@ playwright-report
 .vercel
 next-env.d.ts
 *.tsbuildinfo
+.workflow-data
+.workflow-vitest
+src/app/.well-known/workflow
+/.swc

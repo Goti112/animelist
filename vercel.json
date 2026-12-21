@@ -8,6 +8,16 @@
       "schedule": "17 4 * * *",
       "path": "/api/cron/sync-season",
       "requestMethod": "GET"
+    },
+    "sync-catalog-recent": {
+      "schedule": "37 3 * * 1",
+      "path": "/api/cron/sync-catalog?scope=recent",
+      "requestMethod": "GET"
+    },
+    "sync-catalog-full": {
+      "schedule": "47 2 1 * *",
+      "path": "/api/cron/sync-catalog?scope=full",
+      "requestMethod": "GET"
     }
   }
 }

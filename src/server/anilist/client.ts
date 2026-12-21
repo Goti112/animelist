@@ -1,5 +1,12 @@
 import { createFixtureAniListClient } from "./fixture-client";
-import { GET_MEDIA, GET_SEASON, SEARCH } from "./queries";
+import {
+  CATALOG_YEAR_PAGE,
+  GET_MEDIA,
+  GET_SEASON,
+  MEDIA_BY_MAL_IDS,
+  SEARCH,
+  USER_LIST,
+} from "./queries";
 
 const ENDPOINT = "https://graphql.anilist.co";
 const DEFAULT_RETRY_AFTER_S = 60;
@@ -31,15 +38,49 @@ export interface SeasonPage {
   hasNextPage: boolean;
 }
 
+export type FuzzyDate = { year: number | null; month: number | null; day: number | null };
+
+export interface AniListListEntry {
+  status: "CURRENT" | "COMPLETED" | "PAUSED" | "DROPPED" | "PLANNING" | "REPEATING";
+  progress: number;
+  /** On a 0–10 scale with decimals; 0 means no score. */
+  score: number;
+  startedAt: FuzzyDate;
+  completedAt: FuzzyDate;
+  media: AniListMedia;
+}
+
+export interface UserListChunk {
+  entries: AniListListEntry[];
+  hasNextChunk: boolean;
+}
+
 export interface AniListClient {
   getMedia(anilistId: number): Promise<AniListMedia | null>;
   search(query: string, perPage?: number): Promise<AniListMedia[]>;
   getSeason(season: Season, year: number, page: number): Promise<SeasonPage>;
+  /**
+   * Includes custom lists, which mostly repeat shows of the status lists but can also have
+   * shows of their own. Null when the user does not exist or the list is private (AniList answers 404 to both).
+   */
+  getUserListChunk(username: string, chunk: number): Promise<UserListChunk | null>;
+  /** Up to 50 MAL ids per call; adult titles included. */
+  getMediaByMalIds(malIds: number[]): Promise<AniListMedia[]>;
+  /** Anime whose release date falls in `year`, 50 per page; adult titles included. */
+  getCatalogPage(year: number, page: number): Promise<SeasonPage>;
 }
 
 /** AniList is down, rate-limiting us or answering garbage: serve local data instead. */
 export class AniListUnavailableError extends Error {
   override name = "AniListUnavailableError";
+}
+
+/** A 429 that is still there after the client's own retries; `retryAfterMs` is AniList's wait. */
+export class AniListRateLimitedError extends AniListUnavailableError {
+  override name = "AniListRateLimitedError";
+  constructor(readonly retryAfterMs: number) {
+    super(`AniList rate limit, retry after ${retryAfterMs} ms`);
+  }
 }
 
 interface HttpClientOptions {
@@ -77,8 +118,9 @@ export function createHttpAniListClient({
       }
 
       if (response.status === 404) return null;
-      if (response.status === 429 && attempt < maxRetries) {
+      if (response.status === 429) {
         const delay = retryDelayMs(response);
+        if (attempt >= maxRetries) throw new AniListRateLimitedError(delay);
         await new Promise((resolve) => setTimeout(resolve, delay));
         continue;
       }
@@ -105,6 +147,39 @@ export function createHttpAniListClient({
       const data = await request<{
         Page: { pageInfo: { hasNextPage: boolean }; media: AniListMedia[] };
       }>(GET_SEASON, { season, year, page });
+      return {
+        media: data?.Page.media ?? [],
+        hasNextPage: data?.Page.pageInfo.hasNextPage ?? false,
+      };
+    },
+    async getUserListChunk(username, chunk) {
+      const data = await request<{
+        MediaListCollection: {
+          hasNextChunk: boolean;
+          lists: { entries: AniListListEntry[] }[];
+        } | null;
+      }>(USER_LIST, { userName: username, chunk, perChunk: 500 });
+      const collection = data?.MediaListCollection;
+      if (!collection) return null;
+      return {
+        entries: collection.lists.flatMap((l) => l.entries),
+        hasNextChunk: collection.hasNextChunk,
+      };
+    },
+    async getMediaByMalIds(malIds) {
+      const data = await request<{ Page: { media: AniListMedia[] } }>(MEDIA_BY_MAL_IDS, {
+        idMal_in: malIds,
+      });
+      return data?.Page.media ?? [];
+    },
+    async getCatalogPage(year, page) {
+      const data = await request<{
+        Page: { pageInfo: { hasNextPage: boolean }; media: AniListMedia[] };
+      }>(CATALOG_YEAR_PAGE, {
+        startDateGreater: (year - 1) * 10000 + 1231,
+        startDateLesser: (year + 1) * 10000,
+        page,
+      });
       return {
         media: data?.Page.media ?? [],
         hasNextPage: data?.Page.pageInfo.hasNextPage ?? false,
