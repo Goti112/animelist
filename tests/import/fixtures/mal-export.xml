@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<myanimelist>
+  <myinfo>
+    <user_id>1</user_id>
+    <user_name>fixture_user</user_name>
+    <user_export_type>1</user_export_type>
+    <user_total_anime>4</user_total_anime>
+  </myinfo>
+  <anime>
+    <series_animedb_id>52991</series_animedb_id>
+    <series_title><![CDATA[Sousou no Frieren]]></series_title>
+    <series_type>TV</series_type>
+    <series_episodes>28</series_episodes>
+    <my_id>0</my_id>
+    <my_watched_episodes>28</my_watched_episodes>
+    <my_start_date>2023-10-01</my_start_date>
+    <my_finish_date>2024-03-23</my_finish_date>
+    <my_score>9</my_score>
+    <my_status>Completed</my_status>
+    <my_rewatching>0</my_rewatching>
+    <update_on_import>0</update_on_import>
+  </anime>
+  <anime>
+    <series_animedb_id>21</series_animedb_id>
+    <series_title><![CDATA[One Piece]]></series_title>
+    <series_type>TV</series_type>
+    <series_episodes>0</series_episodes>
+    <my_watched_episodes>1000</my_watched_episodes>
+    <my_start_date>0000-00-00</my_start_date>
+    <my_finish_date>0000-00-00</my_finish_date>
+    <my_score>0</my_score>
+    <my_status>Watching</my_status>
+    <my_rewatching>0</my_rewatching>
+  </anime>
+  <anime>
+    <series_animedb_id>99999999</series_animedb_id>
+    <series_title><![CDATA[Not On AniList]]></series_title>
+    <my_watched_episodes>0</my_watched_episodes>
+    <my_start_date>0000-00-00</my_start_date>
+    <my_finish_date>0000-00-00</my_finish_date>
+    <my_score>0</my_score>
+    <my_status>Plan to Watch</my_status>
+    <my_rewatching>0</my_rewatching>
+  </anime>
+  <anime>
+    <series_animedb_id>205</series_animedb_id>
+    <series_title><![CDATA[Samurai Champloo]]></series_title>
+    <my_watched_episodes>3</my_watched_episodes>
+    <my_start_date>2010-05-04</my_start_date>
+    <my_finish_date>2010-06-30</my_finish_date>
+    <my_score>8</my_score>
+    <my_status>On-Hold</my_status>
+    <my_rewatching>1</my_rewatching>
+  </anime>
+</myanimelist>
