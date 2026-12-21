@@ -16,7 +16,7 @@ export async function createRealTestDb(serverUrl: string) {
 
   const url = new URL(serverUrl);
   url.pathname = `/${name}`;
-  const pool = new Pool({ connectionString: url.href, max: 10 });
+  const pool = new Pool({ connectionString: url.href, max: 10, application_name: "test" });
   const db = drizzle(pool, { schema });
   await migrate(db, { migrationsFolder: "./drizzle" });
 
@@ -25,6 +25,12 @@ export async function createRealTestDb(serverUrl: string) {
     url: url.href,
     async drop() {
       await pool.end();
+      // `end` does not wait for the server; forcing the drop too early would cut these
+      // connections off with an error. Those of workflow steps stay open and need the force.
+      const open = "SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND application_name = 'test'";
+      while ((await admin.query(open, [name])).rowCount) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
       await admin.end();
     },
