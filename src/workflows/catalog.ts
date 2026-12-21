@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { mapMedia } from "@/server/anilist/map";
 import { upsertAnime } from "@/server/catalog/service";
 import { waitForAniListSlot, withAniList } from "./anilist-budget";
+import { OUTAGE_RETRIES } from "./retry";
 
 export const FIRST_ANIME_YEAR = 1917;
 /** AniList serves at most 5,000 results per query, 50 to a page. */
@@ -27,6 +28,7 @@ export async function syncCatalogPage(
   for (const item of media) await upsertAnime(getDb(), mapMedia(item));
   return { upserted: media.length, hasNextPage };
 }
+syncCatalogPage.maxRetries = OUTAGE_RETRIES;
 
 /** Stores the anime released in `year`; returns how many. */
 export async function catalogYearWorkflow(year: number): Promise<number> {

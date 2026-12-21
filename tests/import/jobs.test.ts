@@ -86,6 +86,19 @@ describe("import jobs", () => {
     });
   });
 
+  it("reports a job idle for over 30 minutes as interrupted", async () => {
+    const { id } = await newJob();
+    await db
+      .update(importJobs)
+      .set({ updatedAt: new Date(Date.now() - 31 * 60_000) })
+      .where(eq(importJobs.id, id));
+    expect(await getLatestImport(db, "a")).toMatchObject({
+      id,
+      status: "error",
+      errorCode: "interrupted",
+    });
+  });
+
   it("adds up progress", async () => {
     const { id } = await newJob();
     await markRunning(db, id, "run-1");

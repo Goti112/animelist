@@ -162,6 +162,36 @@ describe("parseMalExport", () => {
     expect(rejectionReason(file)).toBe(reason);
   });
 
+  const exportOf = (body: string) =>
+    Buffer.from(
+      `<myanimelist><myinfo><user_export_type>1</user_export_type></myinfo>${body}</myanimelist>`,
+    );
+  const animeXml = (id: number | string, title = "Show") =>
+    `<anime><series_animedb_id>${id}</series_animedb_id><series_title>${title}</series_title></anime>`;
+
+  it("rejects a truncated export", () => {
+    const cut = exportXml.subarray(0, exportXml.length - 200);
+    expect(rejectionReason(cut)).toBe("not_mal_export");
+  });
+
+  it("ignores ids that cannot be real", () => {
+    const file = exportOf([0, -1, "x", 99999999999, 7].map((id) => animeXml(id)).join(""));
+    expect(parseMalExport(file).map((e) => e.malId)).toEqual([7]);
+  });
+
+  it("strips characters Postgres cannot store from titles", () => {
+    expect(parseMalExport(exportOf(animeXml(7, "A\0B")))[0].title).toBe("AB");
+  });
+
+  it("answers fast to small files that unzip into millions of tags", () => {
+    const started = performance.now();
+    const tags = gzipSync(exportOf("<anime/>".repeat(4_000_000)));
+    const ids = gzipSync(exportOf("<anime><series_animedb_id>1</series_animedb_id></anime>".repeat(400_000)));
+    expect(rejectionReason(tags)).toBe("accepted");
+    expect(rejectionReason(ids)).toBe("too_large");
+    expect(performance.now() - started).toBeLessThan(3_000);
+  });
+
   it("never expands entities from a DOCTYPE", () => {
     const hostile = exportXml
       .toString()

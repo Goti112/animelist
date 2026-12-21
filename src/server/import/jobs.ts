@@ -37,6 +37,17 @@ const ended = (status: "done" | "error", errorCode: ImportErrorCode | null) => (
   finishedAt: sql`now()`,
 });
 
+const ownActive = (userId: string) => and(eq(importJobs.userId, userId), isActive);
+
+/** Ends the user's active job if its run died: nothing else would. */
+async function endInterrupted(db: Db, userId: string) {
+  const deadline = new Date(Date.now() - INTERRUPTED_AFTER_MS);
+  await db
+    .update(importJobs)
+    .set(ended("error", "interrupted"))
+    .where(and(ownActive(userId), lt(importJobs.updatedAt, deadline)));
+}
+
 export async function createImportJob(
   db: Db,
   userId: string,
@@ -44,14 +55,8 @@ export async function createImportJob(
 ): Promise<
   { ok: true; job: ImportJob } | { ok: false; reason: "already_running"; job: ImportJob }
 > {
-  const ownActive = and(eq(importJobs.userId, userId), isActive);
   for (;;) {
-    await db
-      .update(importJobs)
-      .set(ended("error", "interrupted"))
-      .where(
-        and(ownActive, lt(importJobs.updatedAt, new Date(Date.now() - INTERRUPTED_AFTER_MS))),
-      );
+    await endInterrupted(db, userId);
     // The partial unique index settles simultaneous requests.
     const [job] = await db
       .insert(importJobs)
@@ -60,13 +65,14 @@ export async function createImportJob(
       .returning(jobColumns);
     if (job) return { ok: true, job };
 
-    const [active] = await db.select(jobColumns).from(importJobs).where(ownActive);
+    const [active] = await db.select(jobColumns).from(importJobs).where(ownActive(userId));
     if (active) return { ok: false, reason: "already_running", job: active };
     // It ended between the two statements: the slot is free now.
   }
 }
 
 export async function getLatestImport(db: Db, userId: string): Promise<ImportJob | null> {
+  await endInterrupted(db, userId);
   const [job] = await db
     .select(jobColumns)
     .from(importJobs)

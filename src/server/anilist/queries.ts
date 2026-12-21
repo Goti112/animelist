@@ -48,13 +48,11 @@ export const GET_SEASON = /* GraphQL */ `
   ${MEDIA_FIELDS}
 `;
 
-// Entries of custom lists repeat entries of the standard lists; the client drops them.
 export const USER_LIST = /* GraphQL */ `
   query ($userName: String, $chunk: Int, $perChunk: Int) {
     MediaListCollection(userName: $userName, type: ANIME, chunk: $chunk, perChunk: $perChunk) {
       hasNextChunk
       lists {
-        isCustomList
         entries {
           status
           progress
