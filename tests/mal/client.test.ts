@@ -71,6 +71,21 @@ describe("createHttpMalClient", () => {
     );
   });
 
+  it("says how long MyAnimeList asked to wait", async () => {
+    const limited = () => new Response("", { status: 429, headers: { "Retry-After": "7" } });
+    await expect(listWith(fakeFetch(limited))).rejects.toMatchObject({ retryAfterMs: 7000 });
+    await expect(listWith(fakeFetch(() => json({}, 500)))).rejects.toMatchObject({
+      retryAfterMs: undefined,
+    });
+  });
+
+  it("gives up on a list that never ends", async () => {
+    const endless = vi.fn<typeof fetch>(async () =>
+      json({ data: [], paging: { next: "https://api.myanimelist.net/v2/again" } }),
+    );
+    await expect(listWith(endless)).rejects.toThrow(MalUnavailableError);
+  });
+
   it("times out", async () => {
     const hanging = vi.fn<typeof fetch>(
       (_url, init) =>

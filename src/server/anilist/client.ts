@@ -59,7 +59,10 @@ export interface AniListClient {
   getMedia(anilistId: number): Promise<AniListMedia | null>;
   search(query: string, perPage?: number): Promise<AniListMedia[]>;
   getSeason(season: Season, year: number, page: number): Promise<SeasonPage>;
-  /** Null when the user does not exist or the list is private (AniList answers 404 to both). */
+  /**
+   * Includes custom lists, which mostly repeat shows of the status lists but can also have
+   * shows of their own. Null when the user does not exist or the list is private (AniList answers 404 to both).
+   */
   getUserListChunk(username: string, chunk: number): Promise<UserListChunk | null>;
   /** Up to 50 MAL ids per call; adult titles included. */
   getMediaByMalIds(malIds: number[]): Promise<AniListMedia[]>;
@@ -153,13 +156,13 @@ export function createHttpAniListClient({
       const data = await request<{
         MediaListCollection: {
           hasNextChunk: boolean;
-          lists: { isCustomList: boolean; entries: AniListListEntry[] }[];
+          lists: { entries: AniListListEntry[] }[];
         } | null;
       }>(USER_LIST, { userName: username, chunk, perChunk: 500 });
       const collection = data?.MediaListCollection;
       if (!collection) return null;
       return {
-        entries: collection.lists.filter((l) => !l.isCustomList).flatMap((l) => l.entries),
+        entries: collection.lists.flatMap((l) => l.entries),
         hasNextChunk: collection.hasNextChunk,
       };
     },

@@ -177,7 +177,7 @@ const listEntry = {
 };
 
 describe("user lists, MAL ids and catalog pages", () => {
-  it("getUserListChunk drops custom lists and returns entries with media", async () => {
+  it("getUserListChunk returns the entries of every list, custom ones too", async () => {
     const fetch = fakeFetch(() =>
       json({
         data: {
@@ -192,7 +192,8 @@ describe("user lists, MAL ids and catalog pages", () => {
       }),
     );
     const result = await createHttpAniListClient({ fetch }).getUserListChunk("x", 2);
-    expect(result).toEqual({ entries: [listEntry], hasNextChunk: true });
+    // A user can hide a show from the status lists, leaving it only in a custom one.
+    expect(result).toEqual({ entries: [listEntry, listEntry], hasNextChunk: true });
     const { query, variables } = sentBody(fetch);
     expect(variables).toEqual({ userName: "x", chunk: 2, perChunk: 500 });
     expect(query).toContain("score(format: POINT_10_DECIMAL)");

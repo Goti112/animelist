@@ -19,7 +19,17 @@ export class MalListPrivateError extends Error {
 /** MyAnimeList is down, rate-limiting us or answering garbage. */
 export class MalUnavailableError extends Error {
   override name = "MalUnavailableError";
+  /** How long MyAnimeList asked to wait, if it did. */
+  readonly retryAfterMs: number | undefined;
+  constructor(message: string, options: ErrorOptions & { retryAfterMs?: number } = {}) {
+    super(message, options);
+    this.retryAfterMs = options.retryAfterMs;
+  }
 }
+
+const PAGE_SIZE = 1000;
+/** Far more than there are anime. */
+const MAX_PAGES = 100;
 
 interface ListPage {
   data: MalApiListItem[];
@@ -52,7 +62,10 @@ export function createHttpMalClient({
     if (response.status === 404) throw new MalUserNotFoundError();
     if (response.status === 401 || response.status === 403) throw new MalListPrivateError();
     if (!Array.isArray(body?.data)) {
-      throw new MalUnavailableError(`MyAnimeList answered ${response.status} without a list`);
+      throw new MalUnavailableError(`MyAnimeList answered ${response.status} without a list`, {
+        // Absent or a date: NaN or 0, and the caller picks its own wait.
+        retryAfterMs: Number(response.headers.get("Retry-After")) * 1000 || undefined,
+      });
     }
     return body;
   }
@@ -62,8 +75,9 @@ export function createHttpMalClient({
       const items: MalApiListItem[] = [];
       let url: string | undefined =
         `${API}/v2/users/${encodeURIComponent(username)}/animelist` +
-        "?fields=list_status&limit=1000&nsfw=true";
-      while (url) {
+        `?fields=list_status&limit=${PAGE_SIZE}&nsfw=true`;
+      for (let n = 1; url; n++) {
+        if (n > MAX_PAGES) throw new MalUnavailableError("MyAnimeList's list does not end");
         const page: ListPage = await getPage(url);
         items.push(...page.data);
         url = page.paging?.next;

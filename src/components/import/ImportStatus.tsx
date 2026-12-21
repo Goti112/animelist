@@ -82,8 +82,8 @@ export function ImportStatus({ initial }: { initial: ImportJob }) {
         <details className="mt-3">
           <summary className="cursor-pointer">Show skipped</summary>
           <ul className="mt-2 divide-y">
-            {job.skipped.map((entry) => (
-              <li key={entry.ref} className="flex justify-between gap-4 py-1">
+            {job.skipped.map((entry, i) => (
+              <li key={i} className="flex justify-between gap-4 py-1">
                 <span className="min-w-0 truncate">{entry.title}</span>
                 <span className="shrink-0 text-zinc-500">{REASONS[entry.reason]}</span>
               </li>

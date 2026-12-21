@@ -1,9 +1,6 @@
-import { experimental_rateLimit, RetryableError } from "workflow";
-import {
-  type AniListClient,
-  AniListRateLimitedError,
-  getAniListClient,
-} from "@/server/anilist/client";
+import { experimental_rateLimit } from "workflow";
+import { type AniListClient, getAniListClient } from "@/server/anilist/client";
+import { retryOutage } from "./retry";
 
 /**
  * AniList allows about 30 requests a minute. All background work shares this key, so together
@@ -22,7 +19,6 @@ export async function withAniList<T>(call: (client: AniListClient) => Promise<T>
   try {
     return await call(getAniListClient({ maxRetries: 0, timeoutMs: 10_000 }));
   } catch (error) {
-    if (!(error instanceof AniListRateLimitedError)) throw error;
-    throw new RetryableError(error.message, { retryAfter: error.retryAfterMs });
+    throw retryOutage(error);
   }
 }

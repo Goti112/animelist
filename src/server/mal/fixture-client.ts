@@ -12,7 +12,7 @@ export function createFixtureMalClient(): MalClient {
   return {
     async getUserList(username) {
       if (username === "private_user") throw new MalListPrivateError();
-      if (username === "unavailable_user") throw new MalUnavailableError("fixture outage");
+      if (username === "unavailable_user") throw new MalUnavailableError("fixture outage", { retryAfterMs: 1 });
       if (username !== "fixture_user") throw new MalUserNotFoundError();
       return [...page1.data, ...page2.data];
     },

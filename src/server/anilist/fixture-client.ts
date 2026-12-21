@@ -5,6 +5,20 @@ import type { AniListClient, AniListListEntry, AniListMedia } from "./client";
 
 const MEDIA: AniListMedia[] = [frieren, onePiece];
 
+/** A list with a repeated show, an entry without its show and one Postgres cannot store. */
+function oddEntries(): AniListListEntry[] {
+  const [first, second] = userList.entries as AniListListEntry[];
+  const unstorable = { ...first.media, id: 7, idMal: 7, description: "a\0b" };
+  unstorable.title = { romaji: "Odd", english: null, native: null };
+  return [
+    first,
+    { ...first },
+    { ...first, media: null as unknown as AniListMedia },
+    { ...first, media: unstorable },
+    second,
+  ];
+}
+
 /** Serves recorded AniList responses; used by e2e tests through `ANILIST_MOCK=1`. */
 export function createFixtureAniListClient(): AniListClient {
   return {
@@ -22,6 +36,7 @@ export function createFixtureAniListClient(): AniListClient {
       return { media: page === 1 ? media : [], hasNextPage: false };
     },
     async getUserListChunk(username, chunk) {
+      if (username === "odd_user") return { entries: oddEntries(), hasNextChunk: false };
       if (username !== "fixture_user") return null;
       const entries = userList.entries as AniListListEntry[];
       return { entries: chunk === 1 ? entries : [], hasNextChunk: false };

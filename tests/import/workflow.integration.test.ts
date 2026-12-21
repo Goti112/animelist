@@ -71,6 +71,15 @@ describe.skipIf(!serverUrl)("importWorkflow", () => {
     });
   });
 
+  it("imports the rest of a list with odd and repeated entries", async () => {
+    const job = await runImport({ source: "anilist", externalUsername: "odd_user" });
+    expect(job).toMatchObject({ status: "done", total: 4, processed: 4, added: 2 });
+    expect(job.skipped).toEqual([
+      { ref: "anilist:unknown", title: "Unknown", reason: "failed" },
+      { ref: "anilist:7", title: "Odd", reason: "failed" },
+    ]);
+  });
+
   it("imports a MAL list through MAL ids", async () => {
     const job = await runImport({ source: "mal", externalUsername: "fixture_user" });
     expect(job).toMatchObject({ status: "done", total: 4, processed: 4, added: 2 });

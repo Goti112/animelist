@@ -1,10 +1,14 @@
 import { gunzipSync } from "node:zlib";
-import { XMLParser } from "fast-xml-parser";
 import type { ListStatus } from "@/db/schema";
 import { MAX_EXPORT_BYTES } from "@/lib/import";
 import type { AniListListEntry, FuzzyDate } from "@/server/anilist/client";
 
 export const MAX_EXPORT_UNZIPPED_BYTES = 40 * 1024 * 1024;
+
+/** More than the anime there are; a longer list is not a real one. */
+const MAX_EXPORT_ENTRIES = 30_000;
+/** The largest `integer` in Postgres. */
+const MAX_ID = 2_147_483_647;
 
 /** One list entry from any source, in our terms. Dates are `YYYY-MM-DD`. */
 export interface ImportedEntry {
@@ -84,11 +88,14 @@ function malScore(score: unknown): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 10 ? n * 10 : null;
 }
 
+/** Without the characters Postgres rejects: NUL and halves of surrogate pairs. */
+const cleanTitle = (title: string) => title.replaceAll("\0", "").toWellFormed();
+
 export function fromMalApi({ node, list_status: s }: MalApiListItem): ImportedEntry {
   return {
     malId: node.id,
     anilistId: null,
-    title: node.title,
+    title: cleanTitle(node.title),
     status: s.is_rewatching ? "completed" : (MAL_STATUSES[s.status] ?? "planning"),
     progress: wholeOrZero(s.num_episodes_watched),
     scoreX10: malScore(s.score),
@@ -108,7 +115,9 @@ export function fromAniList(entry: AniListListEntry): ImportedEntry {
   return {
     malId: media.idMal,
     anilistId: media.id,
-    title: media.title.english ?? media.title.romaji ?? media.title.native ?? String(media.id),
+    title: cleanTitle(
+      media.title.english ?? media.title.romaji ?? media.title.native ?? String(media.id),
+    ),
     status: ANILIST_STATUSES[entry.status] ?? "planning",
     progress: wholeOrZero(entry.progress),
     scoreX10: aniListScore(entry.score),
@@ -129,49 +138,60 @@ function unzipIfNeeded(file: Uint8Array): Buffer {
   }
 }
 
-// Entities stay unexpanded, so a DOCTYPE cannot inject or blow up content.
-const parser = new XMLParser({
-  processEntities: false,
-  parseTagValue: false,
-  isArray: (name) => name === "anime",
-});
+/** The text of the first `<tag>` in `xml`, or undefined. Entities are left as they are. */
+function textOf(xml: string, tag: string): string | undefined {
+  const open = xml.indexOf(`<${tag}>`);
+  if (open === -1) return undefined;
+  const start = open + tag.length + 2;
+  const end = xml.indexOf(`</${tag}>`, start);
+  if (end === -1) return undefined;
+  const text = xml.slice(start, end).trim();
+  return text.startsWith("<![CDATA[") && text.endsWith("]]>") ? text.slice(9, -3) : text;
+}
 
-type ExportFields = Record<string, unknown>;
+/** What is inside each `<anime>`. */
+function animeBlocks(xml: string): string[] {
+  const blocks: string[] = [];
+  for (let from = 0; ; ) {
+    const open = xml.indexOf("<anime>", from);
+    if (open === -1) return blocks;
+    const end = xml.indexOf("</anime>", open);
+    if (end === -1) throw new InvalidImportFileError("not_mal_export");
+    if (blocks.length === MAX_EXPORT_ENTRIES) throw new InvalidImportFileError("too_large");
+    blocks.push(xml.slice(open + "<anime>".length, end));
+    from = end;
+  }
+}
 
-/** Reads MyAnimeList's anime export, plain or gzipped. */
+/**
+ * Reads MyAnimeList's anime export, plain or gzipped. It looks for the few tags it needs
+ * rather than parsing the XML: a small hostile file can hold millions of tags, and building
+ * their tree would block the server for many seconds.
+ */
 export function parseMalExport(file: Uint8Array): ImportedEntry[] {
   if (file.byteLength === 0) throw new InvalidImportFileError("empty");
   if (file.byteLength > MAX_EXPORT_BYTES) throw new InvalidImportFileError("too_large");
-  const xml = unzipIfNeeded(file).toString("utf8");
+  const list = textOf(unzipIfNeeded(file).toString("utf8"), "myanimelist");
+  const info = list && textOf(list, "myinfo");
+  if (!list || !info) throw new InvalidImportFileError("not_mal_export");
+  if (textOf(info, "user_export_type") === "2") throw new InvalidImportFileError("manga_export");
 
-  let root: { myanimelist?: { myinfo?: ExportFields; anime?: ExportFields[] } } | undefined;
-  try {
-    root = parser.parse(xml);
-  } catch {
-    throw new InvalidImportFileError("not_mal_export");
-  }
-  const list = root?.myanimelist;
-  if (!list || typeof list !== "object" || !list.myinfo) {
-    throw new InvalidImportFileError("not_mal_export");
-  }
-  if (String(list.myinfo.user_export_type) === "2") {
-    throw new InvalidImportFileError("manga_export");
-  }
-
-  return (list.anime ?? []).flatMap((anime): ImportedEntry[] => {
-    const malId = Number(anime.series_animedb_id);
-    if (!Number.isInteger(malId) || malId <= 0) return [];
-    const rewatching = String(anime.my_rewatching) === "1";
+  return animeBlocks(list).flatMap((anime): ImportedEntry[] => {
+    const malId = Number(textOf(anime, "series_animedb_id"));
+    if (!Number.isInteger(malId) || malId <= 0 || malId > MAX_ID) return [];
+    const rewatching = textOf(anime, "my_rewatching") === "1";
     return [
       {
         malId,
         anilistId: null,
-        title: String(anime.series_title ?? malId),
-        status: rewatching ? "completed" : (MAL_EXPORT_STATUSES[String(anime.my_status)] ?? "planning"),
-        progress: wholeOrZero(Number(anime.my_watched_episodes)),
-        scoreX10: malScore(anime.my_score),
-        startedAt: completeDate(anime.my_start_date as string | undefined),
-        finishedAt: completeDate(anime.my_finish_date as string | undefined),
+        title: cleanTitle(textOf(anime, "series_title") ?? String(malId)),
+        status: rewatching
+          ? "completed"
+          : (MAL_EXPORT_STATUSES[textOf(anime, "my_status") ?? ""] ?? "planning"),
+        progress: wholeOrZero(Number(textOf(anime, "my_watched_episodes"))),
+        scoreX10: malScore(textOf(anime, "my_score")),
+        startedAt: completeDate(textOf(anime, "my_start_date")),
+        finishedAt: completeDate(textOf(anime, "my_finish_date")),
       },
     ];
   });
