@@ -1,9 +1,9 @@
 import { gunzipSync } from "node:zlib";
 import { XMLParser } from "fast-xml-parser";
 import type { ListStatus } from "@/db/schema";
+import { MAX_EXPORT_BYTES } from "@/lib/import";
 import type { AniListListEntry, FuzzyDate } from "@/server/anilist/client";
 
-export const MAX_EXPORT_BYTES = 4 * 1024 * 1024;
 export const MAX_EXPORT_UNZIPPED_BYTES = 40 * 1024 * 1024;
 
 /** One list entry from any source, in our terms. Dates are `YYYY-MM-DD`. */

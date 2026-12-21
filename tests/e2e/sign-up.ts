@@ -1,0 +1,19 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Creates a new account and ends on its empty list; returns its email. */
+export async function signUp(page: Page) {
+  const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  // Better Auth allows 3 sign-ups per IP every 10 seconds; each test acts as its own visitor.
+  const ip = Array.from({ length: 4 }, () => Math.floor(Math.random() * 254) + 1).join(".");
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
+  const email = `list${id}@test.dev`;
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await page.getByLabel("Username").fill(`l${id}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/list/);
+  return email;
+}

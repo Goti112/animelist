@@ -28,12 +28,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <header className="border-b">
-          <nav className="mx-auto flex w-full max-w-3xl items-center gap-6 px-6 py-3 text-sm">
+          <nav className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 text-sm">
             <Link href="/" className="font-semibold">
               {APP_NAME}
             </Link>
             <Link href="/search">Search</Link>
             <Link href="/list">My list</Link>
+            <Link href="/import">Import</Link>
             <AccountLinks />
           </nav>
         </header>
