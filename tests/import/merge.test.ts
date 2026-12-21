@@ -1,0 +1,158 @@
+import { and, eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "@/db/client";
+import { listEntries, type ListEntry } from "@/db/schema";
+import { createTestDb } from "@/db/test-db";
+import { mergeImportedEntry } from "@/server/import/merge";
+import type { ImportedEntry } from "@/server/import/normalize";
+import { addAnime, addUser } from "../helpers/seed";
+
+let db: Db;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-21T12:00:00Z"), toFake: ["Date"] });
+  db = await createTestDb();
+  await addUser(db, "a");
+  await addUser(db, "b");
+});
+
+afterEach(() => vi.useRealTimers());
+
+const imported = (extra: Partial<ImportedEntry>): ImportedEntry => ({
+  malId: 1,
+  anilistId: null,
+  title: "Show",
+  status: "watching",
+  progress: 0,
+  scoreX10: null,
+  startedAt: null,
+  finishedAt: null,
+  ...extra,
+});
+
+/** Seeds user a's entry (when given), merges `entry` and returns the outcome and the row. */
+async function merge(
+  episodes: number | null,
+  local: Partial<ListEntry> | null,
+  entry: Partial<ImportedEntry>,
+) {
+  const animeId = await addAnime(db, episodes);
+  if (local) {
+    await db.insert(listEntries).values({
+      userId: "a",
+      animeId,
+      status: "watching",
+      updatedAt: new Date("2020-01-01T00:00:00Z"),
+      ...local,
+    });
+  }
+  const outcome = await mergeImportedEntry(db, "a", { id: animeId, episodes }, imported(entry));
+  return { outcome, animeId, row: await entryOf("a", animeId) };
+}
+
+async function entryOf(userId: string, animeId: number) {
+  const [row] = await db
+    .select()
+    .from(listEntries)
+    .where(and(eq(listEntries.userId, userId), eq(listEntries.animeId, animeId)));
+  return row;
+}
+
+describe("mergeImportedEntry, new show", () => {
+  it("fills the episodes of a completed show and never invents dates", async () => {
+    const dated = await merge(12, null, {
+      status: "completed",
+      progress: 3,
+      finishedAt: "2024-02-03",
+    });
+    expect(dated.outcome).toBe("added");
+    expect(dated.row).toMatchObject({
+      status: "completed",
+      progress: 12,
+      finishedAt: "2024-02-03",
+    });
+
+    const undated = await merge(12, null, { status: "completed", progress: 3 });
+    expect(undated.row).toMatchObject({ startedAt: null, finishedAt: null });
+  });
+
+  it("caps progress at the last episode, which completes the show", async () => {
+    const { row } = await merge(12, null, { progress: 50 });
+    expect(row).toMatchObject({ progress: 12, status: "completed", finishedAt: null });
+  });
+
+  it("stores a planned show as it is", async () => {
+    const { outcome, row } = await merge(12, null, { status: "planning", scoreX10: 70 });
+    expect(outcome).toBe("added");
+    expect(row).toMatchObject({ progress: 0, status: "planning", scoreX10: 70 });
+  });
+
+  it("survives an absurd progress", async () => {
+    const { row } = await merge(null, null, { progress: 1e12 });
+    expect(row).toMatchObject({ progress: 100_000, status: "watching" });
+  });
+});
+
+describe("mergeImportedEntry, show already on the list", () => {
+  it("leaves an entry that is further along alone", async () => {
+    const { outcome, row } = await merge(24, { progress: 15 }, { progress: 10 });
+    expect(outcome).toBe("unchanged");
+    expect(row).toMatchObject({ progress: 15, status: "watching" });
+    expect(row.updatedAt).toEqual(new Date("2020-01-01T00:00:00Z"));
+  });
+
+  it("takes a greater progress and its status", async () => {
+    const ahead = await merge(24, { progress: 10 }, { progress: 20 });
+    expect(ahead.outcome).toBe("updated");
+    expect(ahead.row).toMatchObject({ progress: 20, status: "watching" });
+    expect(ahead.row.updatedAt.getTime()).toBeGreaterThan(Date.parse("2020-01-01"));
+
+    const dropped = await merge(24, { progress: 10 }, { progress: 15, status: "dropped" });
+    expect(dropped.row).toMatchObject({ progress: 15, status: "dropped" });
+  });
+
+  it("completes a show without lowering its progress", async () => {
+    const { outcome, row } = await merge(
+      null,
+      { progress: 5 },
+      { status: "completed", progress: 3 },
+    );
+    expect(outcome).toBe("updated");
+    expect(row).toMatchObject({ status: "completed", progress: 5 });
+  });
+
+  it("only fills an empty score", async () => {
+    const kept = await merge(24, { scoreX10: 80 }, { scoreX10: 95 });
+    expect(kept.outcome).toBe("unchanged");
+    expect(kept.row.scoreX10).toBe(80);
+
+    const filled = await merge(24, { progress: 5 }, { scoreX10: 95 });
+    expect(filled.outcome).toBe("updated");
+    expect(filled.row).toMatchObject({ scoreX10: 95, progress: 5, status: "watching" });
+  });
+
+  it("only fills empty dates", async () => {
+    const { row } = await merge(
+      24,
+      { startedAt: "2021-01-01" },
+      { startedAt: "2019-01-01", finishedAt: "2019-02-01" },
+    );
+    expect(row).toMatchObject({ startedAt: "2021-01-01", finishedAt: "2019-02-01" });
+  });
+
+  it("changes nothing the second time", async () => {
+    const entry = { progress: 7, scoreX10: 80, startedAt: "2021-01-01" };
+    const { outcome, animeId } = await merge(24, null, entry);
+    expect(outcome).toBe("added");
+    const again = await mergeImportedEntry(db, "a", { id: animeId, episodes: 24 }, imported(entry));
+    expect(again).toBe("unchanged");
+  });
+
+  it("never touches another user's entry", async () => {
+    const animeId = await addAnime(db, 24);
+    await db.insert(listEntries).values({ userId: "b", animeId, status: "paused", progress: 2 });
+    const before = await entryOf("b", animeId);
+    await mergeImportedEntry(db, "a", { id: animeId, episodes: 24 }, imported({ progress: 20 }));
+    expect(await entryOf("b", animeId)).toEqual(before);
+  });
+});
