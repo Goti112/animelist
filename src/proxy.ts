@@ -9,4 +9,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/list/:path*", "/onboarding"] };
+export const config = { matcher: ["/list/:path*", "/import", "/onboarding"] };

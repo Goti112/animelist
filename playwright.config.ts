@@ -17,6 +17,6 @@ export default defineConfig({
     timeout: 240_000,
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
-    env: { ANILIST_MOCK: "1" },
+    env: { ANILIST_MOCK: "1", MAL_MOCK: "1" },
   },
 });
