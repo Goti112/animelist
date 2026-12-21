@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignUpPage() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -26,7 +24,9 @@ export default function SignUpPage() {
       setPending(false);
       return;
     }
-    router.push("/onboarding");
+    // A full page load: links prefetched while signed out are cached as redirects to sign-in.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/onboarding");
   }
 
   return (
