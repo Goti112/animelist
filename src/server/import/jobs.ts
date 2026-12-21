@@ -76,6 +76,17 @@ export async function getLatestImport(db: Db, userId: string): Promise<ImportJob
   return job ?? null;
 }
 
+export type ImportInput = Pick<ImportJob, "userId" | "source" | "externalUsername">;
+
+export async function getImportInput(db: Db, jobId: string): Promise<ImportInput | null> {
+  const { userId, source, externalUsername } = importJobs;
+  const [job] = await db
+    .select({ userId, source, externalUsername })
+    .from(importJobs)
+    .where(eq(importJobs.id, jobId));
+  return job ?? null;
+}
+
 export async function getImportPayload(db: Db, jobId: string): Promise<ImportedEntry[]> {
   const [job] = await db
     .select({ payload: importJobs.payload })
