@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  AniListRateLimitedError,
   AniListUnavailableError,
   createHttpAniListClient,
   getAniListClient,
@@ -164,4 +165,86 @@ describe("getAniListClient timeouts", () => {
     expect(Date.now() - started).toBeLessThan(3_500);
     network.mockRestore();
   }, 15_000);
+});
+
+const listEntry = {
+  status: "COMPLETED",
+  progress: 28,
+  score: 9.3,
+  startedAt: { year: 2023, month: 10, day: 1 },
+  completedAt: { year: 2024, month: 3, day: 23 },
+  media: finished,
+};
+
+describe("user lists, MAL ids and catalog pages", () => {
+  it("getUserListChunk returns the entries of every list, custom ones too", async () => {
+    const fetch = fakeFetch(() =>
+      json({
+        data: {
+          MediaListCollection: {
+            hasNextChunk: true,
+            lists: [
+              { isCustomList: false, entries: [listEntry] },
+              { isCustomList: true, entries: [listEntry] },
+            ],
+          },
+        },
+      }),
+    );
+    const result = await createHttpAniListClient({ fetch }).getUserListChunk("x", 2);
+    // A user can hide a show from the status lists, leaving it only in a custom one.
+    expect(result).toEqual({ entries: [listEntry, listEntry], hasNextChunk: true });
+    const { query, variables } = sentBody(fetch);
+    expect(variables).toEqual({ userName: "x", chunk: 2, perChunk: 500 });
+    expect(query).toContain("score(format: POINT_10_DECIMAL)");
+  });
+
+  it("getUserListChunk returns null on 404", async () => {
+    const fetch = fakeFetch(() =>
+      json({ data: { MediaListCollection: null }, errors: [{ status: 404 }] }, 404),
+    );
+    expect(await createHttpAniListClient({ fetch }).getUserListChunk("nobody", 1)).toBeNull();
+  });
+
+  it("getMediaByMalIds sends the ids and does not filter adult titles", async () => {
+    const fetch = fakeFetch(() => json({ data: { Page: { media: [finished] } } }));
+    expect(await createHttpAniListClient({ fetch }).getMediaByMalIds([1, 2])).toEqual([finished]);
+    const { query, variables } = sentBody(fetch);
+    expect(variables).toMatchObject({ idMal_in: [1, 2] });
+    expect(query).not.toContain("isAdult");
+  });
+
+  it("getCatalogPage filters by release year", async () => {
+    const fetch = fakeFetch(() =>
+      json({ data: { Page: { pageInfo: { hasNextPage: false }, media: [finished] } } }),
+    );
+    expect(await createHttpAniListClient({ fetch }).getCatalogPage(2023, 3)).toEqual({
+      media: [finished],
+      hasNextPage: false,
+    });
+    const { query, variables } = sentBody(fetch);
+    expect(variables).toEqual({ startDateGreater: 20221231, startDateLesser: 20240000, page: 3 });
+    expect(query).not.toContain("isAdult");
+  });
+
+  it("a 429 left after maxRetries throws AniListRateLimitedError with the wait", async () => {
+    const fetch = fakeFetch(() => limited({ "Retry-After": "7" }));
+    const error = await createHttpAniListClient({ fetch, maxRetries: 0 })
+      .getMedia(1)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AniListRateLimitedError);
+    expect(error).toBeInstanceOf(AniListUnavailableError);
+    expect((error as AniListRateLimitedError).retryAfterMs).toBe(7000);
+  });
+
+  it("the fixture client serves fixture_user and nothing else", async () => {
+    vi.stubEnv("ANILIST_MOCK", "1");
+    const client = getAniListClient();
+    const list = await client.getUserListChunk("fixture_user", 1);
+    expect(list?.entries).toHaveLength(2);
+    expect(list?.hasNextChunk).toBe(false);
+    expect(await client.getUserListChunk("someone", 1)).toBeNull();
+    expect((await client.getMediaByMalIds([52991, 1])).map((m) => m.id)).toEqual([finished.id]);
+    expect((await client.getCatalogPage(2023, 1)).media.map((m) => m.id)).toEqual([finished.id]);
+  });
 });

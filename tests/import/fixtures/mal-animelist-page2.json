@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "node": { "id": 99999999, "title": "Not On AniList" },
+      "list_status": { "status": "plan_to_watch", "score": 0, "num_episodes_watched": 0, "is_rewatching": false, "updated_at": "2024-01-01T10:00:00+00:00" }
+    },
+    {
+      "node": { "id": 205, "title": "Samurai Champloo" },
+      "list_status": { "status": "completed", "score": 8, "num_episodes_watched": 3, "is_rewatching": true, "updated_at": "2024-02-01T10:00:00+00:00", "start_date": "2010-05-04", "finish_date": "2010-06-30" }
+    }
+  ],
+  "paging": {}
+}

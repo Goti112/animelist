@@ -34,6 +34,10 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
           Your list is empty.{" "}
           <Link href="/search" className="underline">
             Find something to watch
+          </Link>{" "}
+          or{" "}
+          <Link href="/import" className="underline">
+            Import your list from MyAnimeList or AniList
           </Link>
         </p>
       ) : (

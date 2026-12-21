@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "node": { "id": 52991, "title": "Sousou no Frieren" },
+      "list_status": { "status": "completed", "score": 9, "num_episodes_watched": 28, "is_rewatching": false, "updated_at": "2024-03-23T10:00:00+00:00", "start_date": "2023-10-01", "finish_date": "2024-03" }
+    },
+    {
+      "node": { "id": 21, "title": "One Piece" },
+      "list_status": { "status": "watching", "score": 0, "num_episodes_watched": 1000, "is_rewatching": false, "updated_at": "2024-06-01T10:00:00+00:00" }
+    }
+  ],
+  "paging": { "next": "https://api.myanimelist.net/v2/users/fixture_user/animelist?offset=2&fields=list_status&limit=1000&nsfw=true" }
+}

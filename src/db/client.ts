@@ -10,11 +10,17 @@ export type Db = NeonDatabase<typeof schema>;
 let instance: Db | undefined;
 
 function connect(url: string): Db {
+  // Without a listener, losing an idle connection would crash the process.
+  const onError = (error: Error) => console.error("Idle database connection lost", error);
   // Neon needs its websocket driver on serverless; local dev and CI use plain Postgres.
   if (new URL(url).hostname.endsWith(".neon.tech")) {
-    return drizzleNeon(new NeonPool({ connectionString: url }), { schema });
+    const pool = new NeonPool({ connectionString: url });
+    pool.on("error", onError);
+    return drizzleNeon(pool, { schema });
   }
-  return drizzlePg(new PgPool({ connectionString: url }), { schema }) as unknown as Db;
+  const pool = new PgPool({ connectionString: url });
+  pool.on("error", onError);
+  return drizzlePg(pool, { schema }) as unknown as Db;
 }
 
 /** Seam for services and server actions; tests swap it with `setDb`. */

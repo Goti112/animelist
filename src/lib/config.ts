@@ -10,6 +10,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   CRON_SECRET: z.string().min(16),
   ANILIST_MOCK: z.string().optional(),
+  MAL_CLIENT_ID: z.string().optional(),
+  MAL_MOCK: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
