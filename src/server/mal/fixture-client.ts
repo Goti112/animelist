@@ -1,5 +1,5 @@
-import page1 from "../../../tests/import/fixtures/mal-animelist-page1.json";
-import page2 from "../../../tests/import/fixtures/mal-animelist-page2.json";
+import page1 from "../../../tests/import/fixtures/mal-animelist-page1.json" with { type: "json" };
+import page2 from "../../../tests/import/fixtures/mal-animelist-page2.json" with { type: "json" };
 import { type MalClient, MalListPrivateError, MalUserNotFoundError } from "./client";
 
 /** Serves recorded MyAnimeList responses; used by e2e tests through `MAL_MOCK=1`. */

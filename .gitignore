@@ -10,3 +10,7 @@ AGENTS.md
 CLAUDE.md
 next-env.d.ts
 *.tsbuildinfo
+.workflow-data
+.workflow-vitest
+src/app/.well-known/workflow
+/.swc
