@@ -3,6 +3,7 @@ import { GET } from "@/app/api/cron/sync-season/route";
 import { type Db, setDb } from "@/db/client";
 import { anime } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
+import { unusedAniList } from "../helpers/anilist";
 import { type AniListClient, type AniListMedia } from "@/server/anilist/client";
 import { currentSeason, syncSeason } from "@/server/catalog/season";
 import frieren from "../anilist/fixtures/frieren.json";
@@ -19,8 +20,7 @@ const media = (id: number): AniListMedia => ({ ...frieren, id, idMal: null });
 function seasonClient(pages: AniListMedia[][]) {
   const requests: unknown[][] = [];
   const client: AniListClient = {
-    getMedia: () => Promise.reject(new Error("not used")),
-    search: () => Promise.reject(new Error("not used")),
+    ...unusedAniList,
     async getSeason(...args) {
       requests.push(args);
       const page = args[2];
