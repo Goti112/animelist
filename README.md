@@ -1,6 +1,6 @@
 # Animelist
 
-A fast, modern anime list: track episodes with one tap, rate with more nuance than 1–10, and (soon) import your list from MyAnimeList or AniList.
+A fast, modern anime list: track episodes with one tap, rate with more nuance than 1–10, and import your list from MyAnimeList or AniList.
 
 ![Anime page with the list controls](docs/screenshot.png)
 
@@ -11,7 +11,8 @@ A fast, modern anime list: track episodes with one tap, rate with more nuance th
 - Sign up with email or Google, then pick a username.
 - Search anime. Results come from our database first and from AniList when we have too few.
 - Add a show, tap **+1** per episode, change its status and score it from 1 to 10 in steps of 0.5. Changes show instantly and roll back with a message if saving fails. Reaching the last episode marks the show completed.
-- A daily job copies the current AniList season into the catalog.
+- Import a whole list from MyAnimeList (by username or export file) or AniList (by username). It runs in the background; for shows you already have, whichever progress is further along wins, and your scores and dates are never replaced.
+- The catalog is copied from AniList in the background: the current season daily, recent years weekly and everything monthly.
 
 ## Stack, and why
 
@@ -21,11 +22,14 @@ A fast, modern anime list: track episodes with one tap, rate with more nuance th
 | **Postgres on Neon** + **Drizzle** | Real SQL for the rules that matter (an atomic +1, check constraints on scores) with typed queries and versioned migrations. Neon's free tier fits. |
 | **Better Auth** | Email and Google sign-in stored in our own database, no per-user pricing. |
 | **AniList GraphQL API** | The catalog source. We copy what we show into our database, so pages keep working when AniList is slow, down or rate-limiting (it currently allows about 30 requests a minute). |
+| **Vercel Workflow** | Imports and catalog syncs take minutes and must survive restarts and AniList's rate limit. All background work shares one limit of 20 AniList requests a minute, which leaves the rest to people searching. |
 | **Vitest** + **PGlite**, **Playwright** | Service tests run against an in-memory Postgres with the real migrations; end-to-end tests drive a production build. |
 
 ## Architecture
 
-All business rules live in plain TypeScript services under `src/server/` (`catalog`, `list`, `profiles`, `anilist`). Each takes a `db` and, for user data, an explicit `userId`, and never mutates a row by its id alone, so every write is scoped to its owner. Server Actions (`src/app/list/actions.ts`) and route handlers are thin: they resolve the session, validate input and call a service. The AniList client is injected into the services, so tests and e2e runs (`ANILIST_MOCK=1`) never touch the network.
+All business rules live in plain TypeScript services under `src/server/` (`catalog`, `list`, `import`, `profiles`, `anilist`, `mal`). Each takes a `db` and, for user data, an explicit `userId`, and never mutates a row by its id alone, so every write is scoped to its owner. Server Actions (`src/app/list/actions.ts`) and route handlers are thin: they resolve the session, validate input and call a service. The AniList client is injected into the services, so tests and e2e runs (`ANILIST_MOCK=1`) never touch the network.
+
+Long-running work lives in `src/workflows/`: workflow functions decide the order, and their steps call the same services. Run locally, Workflow keeps its state in `.workflow-data/` (git-ignored, safe to delete); `npx workflow web` shows the runs.
 
 ## Local setup
 
@@ -47,25 +51,29 @@ npm run dev
 | `DATABASE_URL` | yes | Postgres connection string. Locally `postgres://postgres:postgres@127.0.0.1:5433/animelist`. On Vercel the Neon integration sets it. |
 | `BETTER_AUTH_SECRET` | yes | Random secret for sessions: `openssl rand -base64 32`. |
 | `BETTER_AUTH_URL` | yes | The app's public URL, e.g. `http://localhost:3000`. |
-| `CRON_SECRET` | yes | Random secret (16+ chars) the season-sync schedule sends: `openssl rand -hex 24`. |
+| `CRON_SECRET` | yes | Random secret (16+ chars) the schedules send: `openssl rand -hex 24`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google`. |
+| `MAL_CLIENT_ID` | no | Enables importing by MyAnimeList username; without it that option is hidden. Register an app at <https://myanimelist.net/apiconfig>. |
 | `ANILIST_MOCK` | no | `1` serves recorded AniList data instead of calling the API (used by e2e). |
-| `TEST_DATABASE_URL` | no | A Postgres server for the concurrency tests (see below). |
+| `MAL_MOCK` | no | The same for MyAnimeList. |
+| `TEST_DATABASE_URL` | no | A Postgres server for the concurrency and workflow tests (see below). |
 
 ## Tests
 
 | Script | What it does |
 | --- | --- |
 | `npm test` | unit and service tests (Vitest + PGlite) |
+| `npm run test:integration` | whole workflows (Vitest + Workflow's local runtime + a real Postgres) |
 | `npm run test:e2e` | end-to-end tests (Playwright, against a production build) |
 | `npm run lint` / `npm run typecheck` | static checks |
 
-### Concurrency tests
+### Concurrency and workflow tests
 
-PGlite runs one query at a time. The tests that need real concurrent connections (rapid +1 taps) are skipped unless `TEST_DATABASE_URL` points to a Postgres server; each run creates its own database there and drops it afterwards. CI always runs them.
+PGlite runs one query at a time. The tests that need real concurrent connections (rapid +1 taps, whole workflows) are skipped unless `TEST_DATABASE_URL` points to a Postgres server; each run creates its own database there and drops it afterwards. CI always runs them.
 
 ```bash
 TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/animelist npm test
+TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/animelist npm run test:integration
 ```
 
 ### End-to-end tests
@@ -82,7 +90,7 @@ npm run test:e2e
 
 ## Deployment
 
-Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally the Google variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production over Neon's direct (unpooled) connection:
+Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally `MAL_CLIENT_ID` and the Google variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production over Neon's direct (unpooled) connection:
 
 ```bash
 vercel env pull .env.production.local --environment production
@@ -90,12 +98,17 @@ vercel env pull .env.production.local --environment production
 rm .env.production.local
 ```
 
-The season sync is declared under `schedules` in `vercel.json` and runs daily at 04:17 UTC.
+The syncs are declared under `schedules` in `vercel.json` (UTC): the season daily at 04:17, recent years on Mondays at 03:37 and the full catalog on the 1st of each month at 02:47. After the first deployment, fill the catalog right away instead of waiting for the 1st:
+
+```bash
+vercel schedules invoke sync-catalog-full
+npx workflow inspect runs --backend vercel   # follow it
+```
 
 ## Roadmap
 
-1. **Foundation**: accounts, catalog, list and ratings (this release)
-2. Import from AniList and MyAnimeList
+1. **Foundation**: accounts, catalog, list and ratings
+2. **Import** from MyAnimeList and AniList (this release)
 3. Public profile, favourites and stats
 4. Follows, activity feed and compatibility
 5. Season calendar
