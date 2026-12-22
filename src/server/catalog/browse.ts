@@ -10,7 +10,6 @@ import {
   ne,
   notInArray,
   type SQL,
-  sql,
 } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { type Anime, anime, animeGenres, genres, listEntries } from "@/db/schema";
@@ -138,36 +137,47 @@ export async function getGenreShows(
   return { name, ...(await pageOfShows(db, inArray(anime.id, tagged), request)) };
 }
 
-/** Only among the best known: looking through all 22,000 shows finds little worth seeing. */
-const SIMILAR_AMONG = 2000;
-const MAX_SIMILAR = 60;
+export interface KnownShow {
+  id: number;
+  popularity: number | null;
+  genres: string[];
+}
 
-/** Ids of shows sharing genres with this one, the closest and best known first. No adult ones. */
-export async function findSimilar(db: Db, animeId: number): Promise<number[]> {
-  const own = await db
-    .select({ id: animeGenres.genreId })
-    .from(animeGenres)
-    .where(eq(animeGenres.animeId, animeId));
-  if (!own.length) return [];
-  const known = db
+/** The shows worth suggesting, with their genres. No adult ones. */
+export async function getBestKnown(db: Db, limit = 2000): Promise<KnownShow[]> {
+  const known = await db
     .select({ id: anime.id, popularity: anime.popularity })
     .from(anime)
-    .where(and(eq(anime.isAdult, false), ne(anime.id, animeId)))
+    .where(eq(anime.isAdult, false))
     .orderBy(...bestKnownFirst)
-    .limit(SIMILAR_AMONG)
-    .as("known");
-  const isShared = inArray(animeGenres.genreId, own.map((genre) => genre.id));
-  const shared = sql`count(*) filter (where ${isShared})`;
-  const likeness = sql`${shared}::float / (${own.length} + count(*) - ${shared})`;
-  const rows = await db
-    .select({ id: known.id })
-    .from(known)
-    .innerJoin(animeGenres, eq(animeGenres.animeId, known.id))
-    .groupBy(known.id, known.popularity)
-    .having(sql`${shared} > 0`)
-    .orderBy(sql`${likeness} * ln(2 + coalesce(${known.popularity}, 0)) desc`, asc(known.id))
-    .limit(MAX_SIMILAR);
-  return rows.map((row) => row.id);
+    .limit(limit);
+  const tags = await db
+    .select({ animeId: animeGenres.animeId, name: genres.name })
+    .from(animeGenres)
+    .innerJoin(genres, eq(genres.id, animeGenres.genreId))
+    .where(inArray(animeGenres.animeId, known.map((show) => show.id)));
+  const byShow = new Map<number, string[]>(known.map((show) => [show.id, []]));
+  for (const { animeId, name } of tags) byShow.get(animeId)!.push(name);
+  return known.map((show) => ({ ...show, genres: byShow.get(show.id)! }));
+}
+
+/** Ids of those sharing genres with `show`, the closest and best known first. */
+export function findSimilar(
+  show: { id: number; genres: string[] },
+  known: KnownShow[],
+  limit = 60,
+): number[] {
+  const own = new Set(show.genres);
+  return known
+    .flatMap(({ id, popularity, genres }) => {
+      const shared = genres.filter((genre) => own.has(genre)).length;
+      if (!shared || id === show.id) return [];
+      const likeness = shared / (own.size + genres.length - shared);
+      return [{ id, weight: likeness * Math.log(2 + (popularity ?? 0)) }];
+    })
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, limit)
+    .map(({ id }) => id);
 }
 
 /**

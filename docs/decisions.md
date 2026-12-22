@@ -35,7 +35,7 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Se puede explorar por género desde Buscar y desde cada ficha. Las fechas de inicio y fin se ven y se corrigen en la ficha.
 - La ficha enseña cuándo sale el próximo episodio, qué piensa del anime la gente que sigues (solo perfiles públicos) y series parecidas por género, sin las que ya has empezado.
 - Entrar o registrarse desde una página devuelve a ella. Cerrar la pestaña con cambios sin guardar avisa antes.
-- Las series parecidas se buscan entre las 2.000 más conocidas y se guardan un día en la caché compartida.
+- Las series parecidas se buscan entre las 2.000 más conocidas y esa lista se guarda una hora en la caché compartida.
 - Al importar, una fecha que dejaría el final antes del inicio no se guarda.
 - Si sacas de "Completed" una serie terminada otro día y la devuelves sin tocar los episodios, recupera su fecha de fin.
 - **Pendiente:** no hay recuperación de contraseña ni verificación de correo, porque falta un proveedor de envío.
