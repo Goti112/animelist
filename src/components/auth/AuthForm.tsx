@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { authProblem } from "@/lib/auth-problem";
+import { usePending } from "@/components/ui/usePending";
 import { useReady } from "@/components/ui/useReady";
 import { withNext } from "@/lib/next-path";
 import { useNextPath } from "./useNextPath";
@@ -36,7 +37,7 @@ export function AuthForm({
   const next = useNextPath();
   const ready = useReady();
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = usePending();
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

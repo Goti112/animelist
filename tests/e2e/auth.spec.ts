@@ -131,6 +131,25 @@ test("a forgotten password can be replaced from a mail, once", async ({ page, ne
   await expect(page.getByText("no longer works")).toBeVisible();
 });
 
+test("the form can be used again when the browser brings it back", async ({ page }) => {
+  const email = await signUp(page);
+  await page.context().clearCookies();
+  await page.goto("/sign-in");
+  const form = page.locator("main form");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password").fill("correct-horse-battery");
+  // Answered with nothing, the browser stays on the page, as it was when leaving it.
+  await page.route("**/list", (route) => route.fulfill({ status: 204 }));
+  const left = page.waitForResponse("**/list");
+  await form.getByRole("button").click();
+  await left;
+  await expect(form.getByRole("button")).toBeDisabled();
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+  );
+  await expect(form.getByRole("button")).toBeEnabled();
+});
+
 test.describe("before the scripts load", () => {
   for (const path of ["/sign-in", "/sign-up", "/reset-password#token=x"]) {
     test(`${path} waits, keeping what was typed out of the address`, async ({ page }) => {

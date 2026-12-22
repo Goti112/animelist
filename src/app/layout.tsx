@@ -28,6 +28,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
+        <noscript>
+          <p className="bg-mark px-4 py-2 text-center text-on-mark">
+            {APP_NAME} needs JavaScript to sign you in and save your changes.
+          </p>
+        </noscript>
         <SiteHeader />
         {/* A screen tall without the header: the footer starts out of sight, so nothing that loads moves it. */}
         <div id="content" className="flex flex-1 flex-col min-h-[calc(100svh-3rem)]">

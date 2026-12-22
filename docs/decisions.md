@@ -52,6 +52,6 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.
 4. Buscar en los registros «Rate limiting could not determine a client IP». Si aparece, todos comparten el mismo límite de intentos: hay que fijar `advanced.ipAddress.ipAddressHeaders` en `src/server/auth/auth.ts`.
 
-Si algo va mal, basta con volver al despliegue anterior en Vercel: la versión `a128c6f` pasa sus pruebas de navegador con las migraciones 0003 a 0008 ya aplicadas, así que la base de datos no se toca.
+Si algo va mal, basta con volver al despliegue anterior en Vercel: la versión `a128c6f` pasa sus pruebas de navegador con las migraciones 0003 a 0008 ya aplicadas, así que la base de datos no se toca. Después de volver atrás, Vercel deja de publicar solo lo que llega a `main` hasta que se deshace la vuelta o se promociona un despliegue.
 
 Al añadir después las claves de correo, Google o MyAnimeList en Vercel hay que volver a desplegar: parte de las páginas se prepara al compilar.
