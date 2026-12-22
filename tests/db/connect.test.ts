@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { keepConnected } from "@/db/client";
@@ -5,7 +6,7 @@ import { keepConnected } from "@/db/client";
 /** A pool whose first `failures` tries to open a connection fail. */
 function poolFailing(failures: number) {
   let tries = 0;
-  class Client {
+  class Client extends EventEmitter {
     // The pool only keeps a connection that says it still works.
     _queryable = true;
     connect(done: (error?: Error) => void) {
@@ -14,9 +15,6 @@ function poolFailing(failures: number) {
     query(_text: unknown, _values: unknown, done: (error: Error | null, result?: unknown) => void) {
       done(null, { rows: ["answer"] });
     }
-    on() {}
-    once() {}
-    removeListener() {}
     end() {}
   }
   const pool = new Pool({ Client: Client as never });
@@ -72,5 +70,21 @@ describe("keepConnected", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("survives losing a connection in the middle of a transaction", async () => {
+    const { pool } = poolFailing(0);
+    const client = await pool.connect();
+    client.emit("error", new Error("Connection terminated unexpectedly"));
+    expect(pool.totalCount).toBe(0); // Whoever was using it may never give it back.
+    client.release(); // Nor is it a problem if they do.
+
+    const next = await pool.connect();
+    next.release();
+    expect([pool.totalCount, pool.idleCount]).toEqual([1, 1]);
+    const again = await pool.connect();
+    expect(again).toBe(next);
+    expect(again.listenerCount("error")).toBe(1); // They do not pile up.
+    again.release();
   });
 });
