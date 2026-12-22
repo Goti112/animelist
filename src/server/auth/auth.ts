@@ -69,6 +69,8 @@ export const auth = betterAuth({
   },
   // For those who come back from Google without saying where they came from.
   onAPIError: { errorURL: `${process.env.BETTER_AUTH_URL ?? ""}/sign-in` },
+  // Google joins an account only from its settings: an address may change hands.
+  account: { accountLinking: { disableImplicitLinking: true } },
   socialProviders: googleSignIn ? { google: googleSignIn } : {},
   user: { deleteUser: { enabled: true } },
   plugins: [nextCookies()], // must stay last
