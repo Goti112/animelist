@@ -41,7 +41,11 @@ export const auth = betterAuth({
     onPasswordReset: ({ user }) => dropResets(getDb(), user.id),
   },
   // In the database: each server has a memory of its own, and forgets.
-  rateLimit: { storage: "database" },
+  rateLimit: {
+    storage: "database",
+    // It takes a password, so as few tries as signing in.
+    customRules: { "/delete-user": { window: 10, max: 3 } },
+  },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       // Better Auth does without it for a day after signing in.

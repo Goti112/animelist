@@ -16,7 +16,7 @@ test("share a profile, then make it private", async ({ page, newVisitor }) => {
   await page.getByRole("button", { name: "Import" }).click();
   await expect(page.getByRole("status")).toContainText("2 added", { timeout: 20_000 });
 
-  await page.goto("/list");
+  await page.getByRole("banner").getByRole("link", { name: "My list" }).click();
   await page.getByRole("link", { name: /^@/ }).click();
   await expect(page).toHaveURL(/\/u\/l\d+$/);
   const url = page.url();
@@ -52,6 +52,8 @@ test("share a profile, then make it private", async ({ page, newVisitor }) => {
   await expect(visitor.getByRole("main").getByRole("button")).toHaveCount(0);
   await visitorList.getByRole("link", { name: /Watching/ }).click();
   await expect(visitorList.getByRole("listitem")).toContainText(["ONE PIECE"]);
+  // Firefox gives up on an address opened while the last one is still arriving.
+  await visitor.waitForLoadState("networkidle");
   await visitor.goto(`${url}?status=nope&page=abc&page=2`);
   await expect(visitorList.getByRole("listitem")).toHaveCount(2);
 
