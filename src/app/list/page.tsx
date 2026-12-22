@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EntryRow } from "@/components/list/EntryRow";
 import { ListFilters } from "@/components/list/ListFilters";
+import { PickButton } from "@/components/list/PickButton";
 import { StatusTabs } from "@/components/list/StatusTabs";
 import { Empty } from "@/components/ui/Empty";
 import { Pager } from "@/components/ui/Pager";
@@ -77,7 +78,7 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
           <ListFilters key={`${status} ${query}`} status={status} sort={sort} query={query} />
           {status === "planning" && !query && list.entries.length > 1 && (
             <form action={pickPlannedAction}>
-              <button className="btn">Pick one for me</button>
+              <PickButton />
             </form>
           )}
           {list.entries.length ? (

@@ -328,9 +328,35 @@ test("someone who cannot choose gets one of the shows they plan to watch", async
     );
   }
   await page.goto("/list?status=planning");
-  await page.getByRole("button", { name: "Pick one for me" }).click();
+  await page.route("**/list?*", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1000));
+    await route.continue().catch(() => {});
+  });
+  const pick = page.getByRole("button", { name: "Pick one for me" });
+  await pick.click();
+  await expect(pick).toBeDisabled();
   await expect(page).toHaveURL(/\/anime\/\d+$/);
   await expect(
     page.locator("main:visible").getByRole("heading", { level: 1, name: /Frieren|ONE PIECE/ }),
   ).toBeVisible();
+});
+
+test("signed out in another tab, saving says so and the picker leads to signing in", async ({
+  page,
+}) => {
+  await signUp(page);
+  const titles = [/Frieren/, /ONE PIECE/];
+  for (const [i, query] of ["frieren", "one piece"].entries()) {
+    await openFromSearch(page, query, titles[i]);
+    await saved(page, () =>
+      page.getByRole("button", { name: "Add to list", exact: true }).click(),
+    );
+  }
+  await page.goto("/list?status=planning");
+  await page.context().clearCookies();
+  const row = page.getByRole("listitem").filter({ hasText: "Frieren" });
+  await row.getByRole("button", { name: "+1" }).click();
+  await expect(row.getByText(/session has ended/)).toBeVisible();
+  await page.getByRole("button", { name: "Pick one for me" }).click();
+  await expect(page).toHaveURL("/sign-in?next=%2Flist%3Fstatus%3Dplanning");
 });
