@@ -12,6 +12,7 @@ A fast, modern anime list: track episodes with one tap, rate with more nuance th
 - Search anime. Results come from our database first and from AniList when we have too few.
 - Add a show, tap **+1** per episode, change its status and score it from 1 to 10 in steps of 0.5. Changes show instantly and roll back with a message if saving fails. Reaching the last episode marks the show completed.
 - Import a whole list from MyAnimeList (by username or export file) or AniList (by username). It runs in the background; for shows you already have, whichever progress is further along wins, and your scores and dates are never replaced.
+- Every user has a profile at `/u/<username>` with up to 10 favourites, stats and their list; it can be made private, and visitors never see adult shows.
 - The catalog is copied from AniList in the background: the current season daily, recent years weekly and everything monthly.
 
 ## Stack, and why
@@ -108,8 +109,8 @@ npx workflow inspect runs --backend vercel   # follow it
 ## Roadmap
 
 1. **Foundation**: accounts, catalog, list and ratings
-2. **Import** from MyAnimeList and AniList (this release)
-3. Public profile, favourites and stats
+2. **Import** from MyAnimeList and AniList
+3. **Profile**, favourites and stats (this release)
 4. Follows, activity feed and compatibility
 5. Season calendar
 6. Category scores UI, polish and launch
