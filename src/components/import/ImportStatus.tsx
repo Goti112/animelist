@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ImportErrorCode, ImportJob, SkippedEntry } from "@/server/import/jobs";
@@ -9,7 +10,7 @@ const POLL_MS = 2_000;
 
 const STOPPED = "The import stopped unexpectedly. You can run it again.";
 const ERRORS: Record<ImportErrorCode, string> = {
-  user_not_found: "We couldn't find that user.",
+  user_not_found: "We couldn't find that user. Check the name, and that the list is public.",
   list_private:
     "That list is private. On MyAnimeList you can export it and upload the file instead.",
   source_unavailable: "The service didn't answer. Try again in a few minutes.",
@@ -58,34 +59,62 @@ export function ImportStatus({ initial }: { initial: ImportJob }) {
   }, [active, router]);
 
   return (
-    <section aria-label="Latest import" className="rounded-md border p-4 text-sm">
-      <div role="status">
+    <section aria-label="Latest import" className="rounded-lg border bg-surface p-5">
+      <div role="status" className="flex flex-col gap-3">
         {active ? (
-          <p>
-            Importing from {SOURCE_LABELS[job.source]}…{" "}
-            <span className="tabular-nums">
-              {job.total === null
-                ? `${job.processed} so far`
-                : `${job.processed} / ${job.total}`}
-            </span>
-          </p>
+          <>
+            <p className="font-semibold">
+              Importing from {SOURCE_LABELS[job.source]}…{" "}
+              <span className="font-normal tabular-nums text-muted">
+                {job.total === null
+                  ? job.processed > 0
+                    ? `${job.processed} so far`
+                    : "Reading your list"
+                  : `${job.processed} / ${job.total}`}
+              </span>
+            </p>
+            <div aria-hidden className="h-2.5 overflow-hidden rounded-xs bg-line">
+              <div
+                className="h-full origin-left bg-mark transition-transform duration-500 motion-reduce:transition-none"
+                style={{ transform: `scaleX(${job.total ? job.processed / job.total : 0.03})` }}
+              />
+            </div>
+            <p className="text-sm text-muted">
+              You can leave this page. It goes on without you.
+            </p>
+          </>
         ) : job.status === "error" ? (
-          <p>{ERRORS[job.errorCode ?? "unexpected"]}</p>
+          <>
+            <p className="font-semibold">{ERRORS[job.errorCode ?? "unexpected"]}</p>
+            {job.added + job.updated > 0 && (
+              <p className="text-sm text-muted">
+                Before it stopped: {job.added} added, {job.updated} updated. They are on your list.
+              </p>
+            )}
+          </>
         ) : (
-          <p>
-            {job.added} added · {job.updated} updated · {job.unchanged} unchanged ·{" "}
-            {job.skipped.length} skipped
-          </p>
+          <>
+            <p className="font-semibold">
+              {job.processed === 0
+                ? "That list has no anime in it."
+                : `${job.added} added · ${job.updated} updated · ${job.unchanged} unchanged · ${job.skipped.length} skipped`}
+            </p>
+            {job.added + job.updated > 0 && (
+              <Link href="/list?status=completed" className="btn btn-primary btn-sm w-fit">
+                See your list
+              </Link>
+            )}
+          </>
         )}
       </div>
       {!active && job.skipped.length > 0 && (
         <details className="mt-3">
-          <summary className="cursor-pointer">Show skipped</summary>
-          <ul className="mt-2 divide-y">
+          <summary className="w-fit">Show skipped</summary>
+          <ul className="mt-2 divide-y text-sm">
             {job.skipped.map((entry, i) => (
               <li key={i} className="flex justify-between gap-4 py-1">
                 <span className="min-w-0 truncate">{entry.title}</span>
-                <span className="shrink-0 text-zinc-500">{REASONS[entry.reason]}</span>
+                <span className="shrink-0 text-muted">{REASONS[entry.reason]}</span>
               </li>
             ))}
           </ul>

@@ -35,6 +35,10 @@ export function createFixtureAniListClient(): AniListClient {
       const media = MEDIA.filter((m) => m.season === season && m.seasonYear === year);
       return { media: page === 1 ? media : [], hasNextPage: false };
     },
+    async getReleasing(page) {
+      const media = MEDIA.filter((m) => m.status === "RELEASING");
+      return { media: page === 1 ? media : [], hasNextPage: false };
+    },
     async getUserListChunk(username, chunk) {
       if (username === "odd_user") return { entries: oddEntries(), hasNextChunk: false };
       if (username !== "fixture_user") return null;

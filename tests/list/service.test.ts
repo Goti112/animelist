@@ -9,11 +9,15 @@ import {
   AnimeNotFoundError,
   getAnimeUserStats,
   getEntriesFor,
+  getListPage,
   getUserList,
   incrementProgress,
+  pickPlanned,
+  InvalidDateError,
   InvalidProgressError,
   removeFromList,
   setCategoryScores,
+  setDates,
   setProgress,
   setScore,
   setStatus,
@@ -315,5 +319,285 @@ describe("getEntriesFor", () => {
 
   it("accepts no shows at all", async () => {
     expect((await getEntriesFor(db, "a", [])).size).toBe(0);
+  });
+});
+
+describe("statusChangedAt", () => {
+  const OLD = new Date("2020-01-01T00:00:00Z");
+  const changed = async (animeId: number) => (await entryOf("a", animeId)).statusChangedAt;
+
+  it("is set when a show is added", async () => {
+    for (const add of [addToList, incrementProgress]) {
+      const animeId = await addAnime(db, 12);
+      await add(db, "a", animeId);
+      expect(await changed(animeId)).toBeInstanceOf(Date);
+    }
+  });
+
+  it("moves when the status does, whatever changes it", async () => {
+    const starts = await given(12, { status: "planning", statusChangedAt: OLD });
+    await incrementProgress(db, "a", starts);
+    const completes = await given(12, { progress: 11, statusChangedAt: OLD });
+    await incrementProgress(db, "a", completes);
+    const jumps = await given(12, { statusChangedAt: OLD });
+    await setProgress(db, "a", jumps, 12);
+    const chosen = await given(12, { statusChangedAt: OLD });
+    await setStatus(db, "a", chosen, "dropped");
+    for (const id of [starts, completes, jumps, chosen]) {
+      expect((await changed(id))!.getTime()).toBeGreaterThan(OLD.getTime());
+    }
+  });
+
+  it("stays when the status does", async () => {
+    const animeId = await given(12, { progress: 3, statusChangedAt: OLD });
+    await incrementProgress(db, "a", animeId);
+    await setProgress(db, "a", animeId, 6);
+    await setStatus(db, "a", animeId, "watching");
+    await setScore(db, "a", animeId, 8);
+    await addToList(db, "a", animeId);
+    expect(await changed(animeId)).toEqual(OLD);
+  });
+});
+
+describe("getListPage", () => {
+  /** Adds a show to a's list, updated `minutesAgo`. */
+  async function show(title: string, minutesAgo: number, entry: EntryValues = {}, english?: string) {
+    const animeId = await addAnime(db, 12, { titleRomaji: title, titleEnglish: english });
+    const updatedAt = new Date(Date.UTC(2026, 0, 1) - minutesAgo * 60_000);
+    await db.insert(listEntries).values({ userId: "a", animeId, status: "completed", updatedAt, ...entry });
+  }
+  const open = async (options: Partial<Parameters<typeof getListPage>[2]> = {}) => {
+    const page = await getListPage(db, "a", { status: "completed", ...options });
+    return { ...page, titles: page.entries.map((e) => e.anime.titleRomaji) };
+  };
+
+  it("without a section opens what they watch, else what they plan, else whatever there is", async () => {
+    expect((await open({ status: null })).status).toBe("watching");
+    await show("Dropped", 1, { status: "dropped" });
+    expect((await open({ status: null })).status).toBe("dropped");
+    await show("Done", 1);
+    expect((await open({ status: null })).status).toBe("completed");
+    await show("Planned", 2, { status: "planning" });
+    expect(await open({ status: null })).toMatchObject({ status: "planning", titles: ["Planned"] });
+    await show("Now", 3, { status: "watching" });
+    expect(await open({ status: null })).toMatchObject({ status: "watching", titles: ["Now"] });
+    expect(await open({ status: "paused" })).toMatchObject({ status: "paused", titles: [] });
+  });
+
+  it("sorts by last update, title or score", async () => {
+    await show("Bleach", 1, { scoreX10: 70 });
+    await show("Zeta", 2, { scoreX10: 90 }, "apple");
+    await show("Akira", 3);
+    expect((await open()).titles).toEqual(["Bleach", "Zeta", "Akira"]);
+    // By the title shown, which is the English one when there is one.
+    expect((await open({ sort: "title" })).titles).toEqual(["Akira", "Zeta", "Bleach"]);
+    expect((await open({ sort: "score" })).titles).toEqual(["Zeta", "Bleach", "Akira"]);
+  });
+
+  it("counts the whole list, whatever is filtered", async () => {
+    await show("Bleach", 1);
+    await show("Akira", 2, { status: "watching" });
+    const page = await open({ query: "nothing" });
+    expect(page).toMatchObject({ titles: [], total: 0, page: 1, pageCount: 1 });
+    expect(page.counts).toEqual({ watching: 1, completed: 1, planning: 0, paused: 0, dropped: 0 });
+  });
+
+  it("filters by any title, literally", async () => {
+    await show("Sousou no Frieren", 1, {}, "Frieren");
+    await show("100%", 2);
+    expect((await open({ query: " SOUSOU " })).titles).toEqual(["Sousou no Frieren"]);
+    expect((await open({ query: "%" })).titles).toEqual(["100%"]);
+  });
+
+  it("gives 50 to a page and clamps the page", async () => {
+    for (let i = 0; i < 51; i++) await show(`Show ${i}`, i);
+    expect(await open()).toMatchObject({ total: 51, page: 1, pageCount: 2 });
+    expect((await open({ page: 2 })).titles).toEqual(["Show 50"]);
+    expect((await open({ page: 99 })).page).toBe(2);
+    expect((await open({ page: NaN })).page).toBe(1);
+  });
+
+  it("never shows someone else's", async () => {
+    const animeId = await addAnime(db, 12);
+    await addToList(db, "b", animeId, "completed");
+    expect(await open()).toMatchObject({ total: 0, titles: [] });
+  });
+});
+
+describe("setProgress on a completed show", () => {
+  it("goes back to watching when the last episode was a slip", async () => {
+    const animeId = await given(12, { status: "completed", progress: 12, finishedAt: TODAY });
+    expect(await setProgress(db, "a", animeId, 11)).toMatchObject({
+      status: "watching",
+      progress: 11,
+      finishedAt: null,
+    });
+  });
+
+  it("stays completed at the last episode, or while the total is unknown", async () => {
+    const known = await given(12, { status: "completed", progress: 12, finishedAt: "2020-01-01" });
+    expect(await setProgress(db, "a", known, 12)).toMatchObject({ finishedAt: "2020-01-01" });
+    const unknown = await given(null, { status: "completed", progress: 5 });
+    expect((await setProgress(db, "a", unknown, 4))?.status).toBe("completed");
+  });
+});
+
+describe("completing a show by mistake", () => {
+  it("goes back to the episode it was on, through any other statuses", async () => {
+    const animeId = await given(12, { progress: 3 });
+    expect((await setStatus(db, "a", animeId, "completed"))?.progress).toBe(12);
+    await setStatus(db, "a", animeId, "completed");
+    expect(await setStatus(db, "a", animeId, "planning")).toMatchObject({ progress: 3 });
+    expect(await setStatus(db, "a", animeId, "paused")).toMatchObject({
+      status: "paused",
+      progress: 3,
+      finishedAt: null,
+    });
+  });
+
+  it("does not leave a finish date when it is dropped instead", async () => {
+    const animeId = await given(12, { progress: 3 });
+    await setStatus(db, "a", animeId, "completed");
+    expect(await setStatus(db, "a", animeId, "dropped")).toMatchObject({
+      progress: 3,
+      finishedAt: null,
+    });
+  });
+
+  it("forgets that episode once the progress changes", async () => {
+    const animeId = await given(12, { progress: 3 });
+    await setStatus(db, "a", animeId, "completed");
+    await setProgress(db, "a", animeId, 11);
+    await incrementProgress(db, "a", animeId);
+    expect((await setStatus(db, "a", animeId, "watching"))?.progress).toBe(12);
+  });
+});
+
+it("a null byte in the title filter matches as if it were not there", async () => {
+  await given(12);
+  expect((await getListPage(db, "a", { status: "watching", query: "\0" })).total).toBe(1);
+});
+
+describe("setDates", () => {
+  it("sets one date without touching the other, and clears it", async () => {
+    const animeId = await given(12, { startedAt: "2026-01-01" });
+    expect(await setDates(db, "a", animeId, { finishedAt: "2026-02-01" })).toMatchObject({
+      startedAt: "2026-01-01",
+      finishedAt: "2026-02-01",
+    });
+    expect(await setDates(db, "a", animeId, { startedAt: null })).toMatchObject({
+      startedAt: null,
+      finishedAt: "2026-02-01",
+    });
+  });
+
+  it("refuses what is not a date, and finishing before starting", async () => {
+    const animeId = await given(12, { startedAt: "2026-03-01" });
+    for (const finishedAt of ["2026-02-30", "yesterday", "0001-01-01", "2026-02-28", 5]) {
+      await expect(setDates(db, "a", animeId, { finishedAt })).rejects.toThrow(InvalidDateError);
+    }
+    expect((await entryOf("a", animeId)).finishedAt).toBeNull();
+  });
+
+  it("is null for a show not on the list", async () => {
+    expect(await setDates(db, "b", await given(12), { startedAt: "2026-01-01" })).toBeNull();
+  });
+});
+
+it("progress left behind by an old completion is not brought back once the show moved on", async () => {
+  const animeId = await given(24, { progress: 20, progressBeforeCompleted: 3 });
+  expect(await setStatus(db, "a", animeId, "paused")).toMatchObject({
+    progress: 20,
+    progressBeforeCompleted: null,
+  });
+});
+
+describe("leaving completed by mistake", () => {
+  const OLD = "2024-05-06";
+  const finished = { status: "completed", progress: 12, finishedAt: OLD } as const;
+
+  it.each(["watching", "paused", "dropped", "planning"] as const)(
+    "gives the finish date back after %s",
+    async (slip) => {
+      const animeId = await given(12, finished);
+      await setStatus(db, "a", animeId, slip);
+      expect(await setStatus(db, "a", animeId, "completed")).toMatchObject({
+        finishedAt: OLD,
+        startedAt: null,
+        previousFinishedAt: null,
+      });
+    },
+  );
+
+  it("survives passing through several statuses, also when completed by hand", async () => {
+    const animeId = await given(12, { ...finished, progressBeforeCompleted: 3 });
+    await setStatus(db, "a", animeId, "watching");
+    await setStatus(db, "a", animeId, "paused");
+    expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(OLD);
+  });
+
+  it("survives a stop on the way back to watching", async () => {
+    const animeId = await given(12, finished);
+    await setStatus(db, "a", animeId, "paused");
+    await setStatus(db, "a", animeId, "watching");
+    expect(await setStatus(db, "a", animeId, "completed")).toMatchObject({
+      startedAt: null,
+      finishedAt: OLD,
+    });
+  });
+
+  it("is a new finish after watching more of a show of unknown length", async () => {
+    const animeId = await given(null, finished);
+    await setStatus(db, "a", animeId, "watching");
+    await incrementProgress(db, "a", animeId);
+    expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(TODAY);
+  });
+
+  it("is a new finish once episodes were watched again", async () => {
+    const animeId = await given(12, finished);
+    await setStatus(db, "a", animeId, "watching");
+    await setProgress(db, "a", animeId, 1);
+    expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(TODAY);
+  });
+
+  it("does not bring back a date from before the start, or one the user cleared", async () => {
+    const restarted = await given(12, finished);
+    await setStatus(db, "a", restarted, "watching");
+    await setDates(db, "a", restarted, { startedAt: TODAY });
+    expect((await setStatus(db, "a", restarted, "completed"))?.finishedAt).toBe(TODAY);
+
+    const cleared = await given(12, finished);
+    await setStatus(db, "a", cleared, "paused");
+    await setDates(db, "a", cleared, { finishedAt: null });
+    expect((await setStatus(db, "a", cleared, "completed"))?.finishedAt).toBe(TODAY);
+  });
+});
+
+describe("pickPlanned", () => {
+  beforeEach(() => addUser(db, "picker"));
+
+  it("picks among what is planned, and in time everything", async () => {
+    const planned = [await addAnime(db, 12), await addAnime(db, 12)];
+    for (const id of planned) await addToList(db, "picker", id);
+    const watching = await addAnime(db, 12);
+    await addToList(db, "picker", watching);
+    await setStatus(db, "picker", watching, "watching");
+    const ids = await db.query.anime.findMany({ columns: { id: true, anilistId: true } });
+    const idOf = new Map(ids.map((show) => [show.anilistId, show.id]));
+    const picked = new Set<number | undefined>();
+    for (let i = 0; i < 60; i++) picked.add(idOf.get((await pickPlanned(db, "picker"))!));
+    expect([...picked].sort()).toEqual(planned.sort());
+  });
+
+  it("leaves what is not out yet for when there is nothing else", async () => {
+    const later = await addAnime(db, 12, { status: "NOT_YET_RELEASED", anilistId: 900_001 });
+    await addToList(db, "picker", later);
+    expect(await pickPlanned(db, "picker")).toBe(900_001);
+    await addToList(db, "picker", await addAnime(db, 12, { anilistId: 900_002 }));
+    for (let i = 0; i < 20; i++) expect(await pickPlanned(db, "picker")).toBe(900_002);
+  });
+
+  it("is null when nothing is planned", async () => {
+    expect(await pickPlanned(db, "picker")).toBeNull();
   });
 });

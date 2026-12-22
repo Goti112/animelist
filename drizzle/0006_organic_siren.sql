@@ -1,0 +1,1 @@
+ALTER TABLE "list_entries" ADD COLUMN "progress_before_completed" integer;

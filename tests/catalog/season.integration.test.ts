@@ -15,9 +15,9 @@ describe.skipIf(!serverUrl)("seasonSyncWorkflow", () => {
 
   afterAll(() => drop?.());
 
-  it("stores the season", async () => {
+  it("stores the season and whatever else is airing", async () => {
     const run = await start(seasonSyncWorkflow, ["FALL", 2023]);
-    expect(await run.returnValue).toEqual({ upserted: 1 });
-    expect((await db.select().from(anime)).map((a) => a.anilistId)).toEqual([154587]);
+    expect(await run.returnValue).toEqual({ upserted: 2 });
+    expect((await db.select().from(anime)).map((a) => a.anilistId).sort()).toEqual([154587, 21]);
   });
 });

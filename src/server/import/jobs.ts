@@ -101,6 +101,19 @@ export async function getImportPayload(db: Db, jobId: string): Promise<ImportedE
   return job?.payload ?? [];
 }
 
+/**
+ * How many entries an active job has gone through, or null if it has ended. Inside a
+ * transaction, nobody else changes the job until it is over.
+ */
+export async function lockProgress(db: Db, jobId: string): Promise<number | null> {
+  const [job] = await db
+    .select({ processed: importJobs.processed })
+    .from(importJobs)
+    .where(and(eq(importJobs.id, jobId), isActive))
+    .for("update");
+  return job?.processed ?? null;
+}
+
 export const markRunning = (db: Db, jobId: string, runId: string) =>
   updateActive(db, jobId, { status: "running", runId });
 

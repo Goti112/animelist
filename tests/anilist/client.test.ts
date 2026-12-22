@@ -65,6 +65,18 @@ describe("createHttpAniListClient", () => {
     expect(sentBody(fetch).variables).toEqual({ season: "FALL", year: 2023, page: 2 });
   });
 
+  it("gets one page of what is airing", async () => {
+    const fetch = fakeFetch(() =>
+      json({ data: { Page: { pageInfo: { hasNextPage: false }, media: [finished] } } }),
+    );
+    expect(await createHttpAniListClient({ fetch }).getReleasing(3)).toEqual({
+      media: [finished],
+      hasNextPage: false,
+    });
+    expect(sentBody(fetch).variables).toEqual({ page: 3 });
+    expect(sentBody(fetch).query).toContain("status: RELEASING");
+  });
+
   it("retries after a 429", async () => {
     const fetch = fakeFetch(limited, found);
     expect(await createHttpAniListClient({ fetch }).getMedia(154587)).toEqual(finished);

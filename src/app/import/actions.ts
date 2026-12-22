@@ -13,6 +13,7 @@ export type StartImportError =
   | "unauthorized"
   | "invalid_username"
   | "invalid_file"
+  | "empty_list"
   | "file_too_large"
   | "already_running"
   | "mal_not_configured"
@@ -28,7 +29,8 @@ async function readForm(form: FormData): Promise<JobInput | StartImportError> {
     const file = form.get("file");
     if (!(file instanceof File)) return "invalid_file";
     try {
-      return { source, payload: parseMalExport(new Uint8Array(await file.arrayBuffer())) };
+      const payload = parseMalExport(new Uint8Array(await file.arrayBuffer()));
+      return payload.length ? { source, payload } : "empty_list";
     } catch (error) {
       if (!(error instanceof InvalidImportFileError)) throw error;
       return error.reason === "too_large" ? "file_too_large" : "invalid_file";

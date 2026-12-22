@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { type AniListClient, AniListUnavailableError } from "@/server/anilist/client";
 import { type MappedAnime, mapMedia } from "@/server/anilist/map";
+import { withoutNulls } from "@/server/text";
 
 const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const MIN_QUERY_LENGTH = 2;
@@ -92,6 +93,13 @@ export async function getAnime(
   return media ? upsertAnime(db, mapMedia(media)) : (local ?? null);
 }
 
+/** Falls back to the score for shows not synced since popularity is stored. */
+export const bestKnownFirst = [
+  sql`${anime.popularity} desc nulls last`,
+  sql`${anime.averageScore} desc nulls last`,
+  asc(anime.id),
+];
+
 function searchLocal(db: Db, query: string): Promise<Anime[]> {
   const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   return db
@@ -107,7 +115,10 @@ function searchLocal(db: Db, query: string): Promise<Anime[]> {
         ),
       ),
     )
-    .orderBy(sql`${anime.averageScore} desc nulls last`, asc(anime.id))
+    .orderBy(
+      sql`${query.toLowerCase()} in (lower(${anime.titleRomaji}), lower(coalesce(${anime.titleEnglish}, '')), lower(coalesce(${anime.titleNative}, ''))) desc`,
+      ...bestKnownFirst,
+    )
     .limit(MAX_LOCAL_HITS);
 }
 
@@ -116,7 +127,7 @@ export async function searchCatalog(
   client: AniListClient,
   rawQuery: string,
 ): Promise<Anime[]> {
-  const query = rawQuery.trim();
+  const query = withoutNulls(rawQuery).trim();
   if (query.length < MIN_QUERY_LENGTH) return [];
 
   const local = await searchLocal(db, query);

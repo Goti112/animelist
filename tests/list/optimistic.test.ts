@@ -5,6 +5,9 @@ const entry = (state: Partial<EntryState> = {}): EntryState => ({
   status: "watching",
   progress: 5,
   scoreX10: null,
+  progressBeforeCompleted: null,
+  savedAt: 0,
+  categories: { story: null, animation: null, music: null, characters: null },
   ...state,
 });
 
@@ -42,4 +45,26 @@ describe("applyChange mirrors the server rules", () => {
       null,
     );
   });
+
+  it("sets the episode, reopening a completed show", () => {
+    const done = entry({ progress: 12, status: "completed" });
+    expect(applyChange(done, { type: "progress", progress: 11 }, 12)).toEqual(entry({ progress: 11 }));
+    expect(applyChange(entry(), { type: "progress", progress: 99 }, 12)).toEqual(done);
+    expect(applyChange(done, { type: "progress", progress: 11 }, null).status).toBe("completed");
+  });
+
+  it("sets one category and leaves the rest", () => {
+    const rated = applyChange(entry(), { type: "category", category: "music", score: "7.5" }, 12);
+    expect(rated).toEqual(entry({ categories: { ...entry().categories, music: 75 } }));
+  });
+});
+
+it("completing and going back returns to the episode it was on", () => {
+  const status = (status: "completed" | "paused") => ({ type: "status", status }) as const;
+  const done = applyChange(entry({ progress: 3 }), status("completed"), 12);
+  expect(done).toMatchObject({ progress: 12, progressBeforeCompleted: 3 });
+  expect(applyChange(done, status("completed"), 12)).toEqual(done);
+  expect(applyChange(done, status("paused"), 12)).toEqual(entry({ progress: 3, status: "paused" }));
+  const moved = applyChange(done, { type: "progress", progress: 11 }, 12);
+  expect(moved.progressBeforeCompleted).toBeNull();
 });

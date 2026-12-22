@@ -6,6 +6,7 @@ import {
   createProfile,
   getProfileByUserId,
   getProfileByUsername,
+  renameProfile,
 } from "@/server/profiles/service";
 
 let db: Db;
@@ -35,5 +36,24 @@ describe("createProfile", () => {
   it("looks profiles up by username case-insensitively", async () => {
     await createProfile(db, "a", "miquel");
     expect((await getProfileByUsername(db, "MiQuEl"))?.userId).toBe("a");
+  });
+});
+
+describe("renameProfile", () => {
+  beforeEach(async () => {
+    await createProfile(db, "a", "miquel");
+    await createProfile(db, "b", "taken");
+  });
+
+  it("changes the name, and keeping it is fine", async () => {
+    expect(await renameProfile(db, "a", " New_Name ")).toEqual({ ok: true });
+    expect(await renameProfile(db, "a", "new_name")).toEqual({ ok: true });
+    expect((await getProfileByUserId(db, "a"))?.username).toBe("new_name");
+  });
+
+  it("rejects names that are taken or not valid, keeping the old one", async () => {
+    expect(await renameProfile(db, "a", "TAKEN")).toEqual({ ok: false, reason: "taken" });
+    expect(await renameProfile(db, "a", "no spaces")).toEqual({ ok: false, reason: "chars" });
+    expect((await getProfileByUserId(db, "a"))?.username).toBe("miquel");
   });
 });
