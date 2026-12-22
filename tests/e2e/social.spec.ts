@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { signUp, usernameOf } from "./sign-up";
+import { expect, type Page } from "@playwright/test";
+import { signUp, test, usernameOf } from "./sign-up";
 
 async function watchFrieren(page: Page) {
   await page.goto("/search?q=frieren");
@@ -9,8 +9,8 @@ async function watchFrieren(page: Page) {
   await expect(page.getByLabel("Status")).toHaveValue("watching");
 }
 
-test("find someone, follow them, see what they watch and compare", async ({ page, browser }) => {
-  const friend = await (await browser.newContext()).newPage();
+test("find someone, follow them, see what they watch and compare", async ({ page, newVisitor }) => {
+  const friend = await newVisitor();
   const name = usernameOf(await signUp(friend));
   await watchFrieren(friend);
   // Resolves only once the server has it.

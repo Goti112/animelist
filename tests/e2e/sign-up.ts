@@ -1,4 +1,17 @@
-import { expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
+
+/** `newVisitor` opens a page for somebody else, with a session of their own, closed at the end. */
+export const test = base.extend<{ newVisitor: () => Promise<Page> }>({
+  newVisitor: async ({ browser }, provide) => {
+    const opened: Page[] = [];
+    await provide(async () => {
+      const page = await (await browser.newContext()).newPage();
+      opened.push(page);
+      return page;
+    });
+    for (const page of opened) await page.context().close();
+  },
+});
 
 /** Creates a new account and ends on its empty list; returns its email. */
 export async function signUp(page: Page) {

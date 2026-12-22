@@ -129,3 +129,39 @@ test("the search box keeps what was typed and follows the address", async ({ pag
   await page.goBack();
   await expect(box).toHaveValue("frieren");
 });
+
+test("choosing with the keyboard saves only the final option", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "frieren", /Frieren/);
+  await saved(page, () => page.getByRole("button", { name: "Add to list" }).click());
+  await saved(page, () => page.getByRole("button", { name: "+1" }).click());
+  const status = page.getByLabel("Status");
+  await expect(status).toHaveValue("watching");
+
+  let sent = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST") sent++;
+  });
+  await status.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+  await expect(status).toHaveValue("paused");
+  await page.keyboard.press("Escape");
+  await expect(status).toHaveValue("watching");
+  expect(sent).toBe(0);
+
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+  await saved(page, () => page.keyboard.press("Enter"));
+  expect(sent).toBe(1);
+  await page.reload();
+  await expect(status).toHaveValue("paused");
+  await expect(page.getByRole("button", { name: "1 / 28" })).toBeVisible();
+
+  await page.goto("/list?status=paused", { waitUntil: "networkidle" });
+  const sort = page.getByLabel("Sort by");
+  await sort.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/sort=score/);
+  await expect(sort).toBeFocused();
+});

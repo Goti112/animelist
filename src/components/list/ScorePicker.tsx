@@ -1,3 +1,4 @@
+import { CommitSelect } from "@/components/ui/CommitSelect";
 import { formatScore } from "@/server/list/score";
 
 const SCORES_X10 = Array.from({ length: 19 }, (_, i) => 100 - i * 5);
@@ -12,10 +13,10 @@ export function ScorePicker({
   label?: string;
 }) {
   return (
-    <select
+    <CommitSelect
       aria-label={label}
       value={scoreX10 === null ? "" : formatScore(scoreX10)}
-      onChange={(e) => onChange(e.target.value)}
+      onCommit={onChange}
       className={`field field-sm tabular-nums ${scoreX10 === null ? "text-muted" : "font-semibold"}`}
     >
       <option value="">No score</option>
@@ -24,6 +25,6 @@ export function ScorePicker({
           {formatScore(x10)}
         </option>
       ))}
-    </select>
+    </CommitSelect>
   );
 }
