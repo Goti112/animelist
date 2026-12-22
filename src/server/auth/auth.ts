@@ -67,6 +67,8 @@ export const auth = betterAuth({
       if (userId) await dropResets(getDb(), userId);
     }),
   },
+  // For those who come back from Google without saying where they came from.
+  onAPIError: { errorURL: `${process.env.BETTER_AUTH_URL ?? ""}/sign-in` },
   socialProviders: googleSignIn ? { google: googleSignIn } : {},
   user: { deleteUser: { enabled: true } },
   plugins: [nextCookies()], // must stay last
