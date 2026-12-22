@@ -118,6 +118,14 @@ test("the year in review counts what was finished, and visitors can see it", asy
   const visitor = await newVisitor();
   await visitor.goto(`/u/${username}/year/2026`);
   await expect(visitor.getByText("Shows finished", { exact: true })).toBeVisible();
+  const image = visitor.locator('meta[property="og:image"]').first();
+  const address = new URL((await image.getAttribute("content"))!).pathname;
+  expect(address).toContain("/year/2026/");
+  const picture = await visitor.request.get(address);
+  expect(picture.headers()).toMatchObject({
+    "content-type": "image/png",
+    "cache-control": "no-store",
+  });
   await visitor.goto(`/u/${username}/year/2025`);
   await expect(visitor.getByText("Nothing finished in 2025")).toBeVisible();
   await expect(visitor.getByRole("link", { name: "2026", exact: true })).toBeVisible();
