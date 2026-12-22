@@ -3,6 +3,7 @@
 import { type FormEvent, useActionState, useState } from "react";
 import { renameAction } from "@/app/settings/actions";
 import { authClient } from "@/lib/auth-client";
+import { authProblem } from "@/lib/auth-problem";
 
 type Message = { ok: boolean; message: string } | null;
 
@@ -69,10 +70,11 @@ export function PasswordForm() {
     } else {
       setState({
         ok: false,
-        message:
-          result?.error?.code === "INVALID_PASSWORD"
-            ? "Your current password isn't right."
-            : "Couldn't change it. Please try again.",
+        message: authProblem(
+          result?.error ?? null,
+          { INVALID_PASSWORD: "Your current password isn't right." },
+          "Couldn't change it. Please try again.",
+        ),
       });
     }
   }
@@ -119,12 +121,14 @@ export function DeleteAccount({ username, hasPassword }: { username: string; has
     setPending(false);
     setState({
       ok: false,
-      message:
-        result?.error?.code === "INVALID_PASSWORD"
-          ? "That password isn't right."
-          : hasPassword
-            ? "Couldn't delete the account. Please try again."
-            : "Sign out, sign in again and retry: deleting needs a recent sign-in.",
+      message: authProblem(
+        result?.error ?? null,
+        {
+          INVALID_PASSWORD: "That password isn't right.",
+          SESSION_EXPIRED: "Sign out, sign in again and retry: deleting needs a recent sign-in.",
+        },
+        "Couldn't delete the account. Please try again.",
+      ),
     });
   }
 

@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-
-const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
-const TOO_MANY = "Too many tries. Wait a minute and try again.";
+import { authProblem } from "@/lib/auth-problem";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -36,11 +34,7 @@ export function ForgotPasswordForm() {
     const result = await authClient.requestPasswordReset({ email }).catch(() => null);
     if (result && !result.error) return setState("sent");
     setError(
-      !result
-        ? OFFLINE
-        : result.error?.status === 429
-          ? TOO_MANY
-          : "Couldn't send the link. Please try again.",
+      authProblem(result?.error ?? null, {}, "Couldn't send the link. Please try again."),
     );
     setState("idle");
   }
@@ -108,11 +102,7 @@ export function ResetPasswordForm() {
       .resetPassword({ newPassword, token: token ?? "" }).catch(() => null);
     if (result && !result.error) return setState("done");
     setError(
-      !result ? (
-        OFFLINE
-      ) : result.error?.status === 429 ? (
-        TOO_MANY
-      ) : result.error?.code === "INVALID_TOKEN" ? (
+      result?.error?.code === "INVALID_TOKEN" ? (
         <>
           This link no longer works.{" "}
           <Link href="/forgot-password" className="text-link">
@@ -120,7 +110,7 @@ export function ResetPasswordForm() {
           </Link>
         </>
       ) : (
-        (result.error?.message ?? "Couldn't save the password. Please try again.")
+        authProblem(result?.error ?? null, {}, "Couldn't save the password. Please try again.")
       ),
     );
     setState("idle");
