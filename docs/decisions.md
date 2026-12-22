@@ -34,11 +34,11 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Al compartir el enlace de un perfil sale una imagen con sus favoritos y cifras, siempre como la vería un visitante. La de un perfil privado no dice nada de su dueño. Los perfiles no se incluyen en el mapa del sitio.
 - Se puede explorar por género desde Buscar y desde cada ficha. Las fechas de inicio y fin se ven y se corrigen en la ficha.
 - Al importar, una fecha que dejaría el final antes del inicio no se guarda.
-- **Pendiente, menor:** si sacas de "Completed" una serie terminada hace tiempo y la devuelves, su fecha de fin pasa a ser hoy. Se corrige a mano en la ficha.
+- Si sacas de "Completed" una serie terminada otro día y la devuelves sin tocar los episodios, recupera su fecha de fin.
 - **Pendiente:** no hay recuperación de contraseña ni verificación de correo, porque falta un proveedor de envío.
 
 ## Al publicar
 
-1. Aplicar las migraciones 0003 a 0006 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
+1. Aplicar las migraciones 0003 a 0007 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
 2. Fusionar y esperar al despliegue.
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.

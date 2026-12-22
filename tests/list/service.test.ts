@@ -497,3 +497,47 @@ it("progress left behind by an old completion is not brought back once the show 
     progressBeforeCompleted: null,
   });
 });
+
+describe("leaving completed by mistake", () => {
+  const OLD = "2024-05-06";
+  const finished = { status: "completed", progress: 12, finishedAt: OLD } as const;
+
+  it.each(["watching", "paused", "dropped", "planning"] as const)(
+    "gives the finish date back after %s",
+    async (slip) => {
+      const animeId = await given(12, finished);
+      await setStatus(db, "a", animeId, slip);
+      expect(await setStatus(db, "a", animeId, "completed")).toMatchObject({
+        finishedAt: OLD,
+        startedAt: null,
+        previousFinishedAt: null,
+      });
+    },
+  );
+
+  it("survives passing through several statuses, also when completed by hand", async () => {
+    const animeId = await given(12, { ...finished, progressBeforeCompleted: 3 });
+    await setStatus(db, "a", animeId, "watching");
+    await setStatus(db, "a", animeId, "paused");
+    expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(OLD);
+  });
+
+  it("is a new finish once episodes were watched again", async () => {
+    const animeId = await given(12, finished);
+    await setStatus(db, "a", animeId, "watching");
+    await setProgress(db, "a", animeId, 1);
+    expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(TODAY);
+  });
+
+  it("does not bring back a date from before the start, or one the user cleared", async () => {
+    const restarted = await given(12, finished);
+    await setStatus(db, "a", restarted, "watching");
+    await setDates(db, "a", restarted, { startedAt: TODAY });
+    expect((await setStatus(db, "a", restarted, "completed"))?.finishedAt).toBe(TODAY);
+
+    const cleared = await given(12, finished);
+    await setStatus(db, "a", cleared, "paused");
+    await setDates(db, "a", cleared, { finishedAt: null });
+    expect((await setStatus(db, "a", cleared, "completed"))?.finishedAt).toBe(TODAY);
+  });
+});

@@ -53,6 +53,8 @@ export const listEntries = pgTable(
     progress: integer("progress").notNull().default(0),
     /** The episode it was on when marked as completed by hand, to go back if that was a slip. */
     progressBeforeCompleted: integer("progress_before_completed"),
+    /** When it had been finished, kept on leaving "completed" to go back if that was a slip. */
+    previousFinishedAt: date("previous_finished_at"),
     scoreX10: smallint("score_x10"),
     storyX10: smallint("story_x10"),
     animationX10: smallint("animation_x10"),

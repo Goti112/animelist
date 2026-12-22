@@ -4,8 +4,9 @@ import { createTestDb } from "@/db/test-db";
 import { AniListUnavailableError } from "@/server/anilist/client";
 import { mapMedia } from "@/server/anilist/map";
 import { upsertAnime } from "@/server/catalog/service";
-import { createImportJob, getLatestImport } from "@/server/import/jobs";
+import { createImportJob, failImport, getLatestImport } from "@/server/import/jobs";
 import type { ImportedEntry } from "@/server/import/normalize";
+import { getUserList } from "@/server/list/service";
 import { fetchAndStoreByMalIds, importErrorCode, mergeBatch, resolveMalIds } from "@/workflows/import";
 import frieren from "../anilist/fixtures/frieren.json";
 import { addAnime, addUser } from "../helpers/seed";
@@ -44,7 +45,7 @@ describe("mergeBatch", () => {
       { anime: null, entry: entry(2) },
       { skipped: { ref: "mal:4", title: "Odd", reason: "failed" } },
       { anime: { id: 999_999, episodes: 12 }, entry: entry(3) },
-    ]);
+    ], 0);
     expect(await getLatestImport(db, "a")).toMatchObject({
       processed: 4,
       added: 1,
@@ -59,18 +60,46 @@ describe("mergeBatch", () => {
   });
 });
 
-describe("mergeBatch during a database outage", () => {
-  it("fails, so that the step is retried, instead of skipping shows", async () => {
-    const created = await createImportJob(db, "a", { source: "mal" });
-    const animeId = await addAnime(db, 12);
-    vi.spyOn(db, "insert").mockImplementation(() => {
-      throw new Error("Connection terminated unexpectedly");
-    });
-    await expect(
-      mergeBatch(created.job.id, "a", [{ anime: { id: animeId, episodes: 12 }, entry: entry(1) }]),
-    ).rejects.toThrow("Connection terminated");
-    vi.restoreAllMocks();
+describe("mergeBatch, when something goes wrong", () => {
+  const batchOf = async (count: number) => {
+    const items = [];
+    for (let i = 1; i <= count; i++) {
+      items.push({ anime: { id: await addAnime(db, 12), episodes: 12 }, entry: entry(i) });
+    }
+    return items;
+  };
+  const jobOf = async () => (await createImportJob(db, "a", { source: "mal" })).job.id;
+
+  it("saves nothing of a batch cut short, so that the step can be retried", async () => {
+    const jobId = await jobOf();
+    const [first, second] = await batchOf(2);
+    const lost = {
+      anime: second.anime,
+      get entry(): ImportedEntry {
+        throw new Error("Connection terminated unexpectedly");
+      },
+    };
+    await expect(mergeBatch(jobId, "a", [first, lost], 0)).rejects.toThrow("Connection terminated");
+    expect(await getUserList(db, "a")).toEqual([]);
     expect(await getLatestImport(db, "a")).toMatchObject({ processed: 0, skipped: [] });
+
+    await mergeBatch(jobId, "a", [first, second], 0);
+    expect(await getLatestImport(db, "a")).toMatchObject({ processed: 2, added: 2 });
+  });
+
+  it("counts a batch once, even if its step runs again", async () => {
+    const jobId = await jobOf();
+    const items = await batchOf(2);
+    await mergeBatch(jobId, "a", items, 0);
+    await mergeBatch(jobId, "a", items, 0);
+    expect(await getLatestImport(db, "a")).toMatchObject({ processed: 2, added: 2, unchanged: 0 });
+  });
+
+  it("stops once the import was given up on", async () => {
+    const jobId = await jobOf();
+    await failImport(db, jobId, "interrupted");
+    await expect(mergeBatch(jobId, "a", await batchOf(1), 0)).rejects.toThrow("no longer active");
+    expect(await getUserList(db, "a")).toEqual([]);
   });
 });
 

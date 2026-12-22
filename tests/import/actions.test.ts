@@ -75,6 +75,11 @@ describe("startImportAction", () => {
     ["an empty file", { source: "mal_xml", file: xmlFile("") }, "invalid_file"],
     ["no file", { source: "mal_xml" }, "invalid_file"],
     [
+      "an export without anime",
+      { source: "mal_xml", file: xmlFile(exportXml().replace(/<anime>[\s\S]*<\/anime>/, "")) },
+      "empty_list",
+    ],
+    [
       "a file over 4 MB",
       { source: "mal_xml", file: xmlFile(new Uint8Array(4 * 1024 * 1024 + 1)) },
       "file_too_large",

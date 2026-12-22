@@ -87,6 +87,7 @@ function progressChanges(next: SQL, episodes: number | null) {
   return {
     progress: capped,
     progressBeforeCompleted: null,
+    previousFinishedAt: null,
     status: nextStatus,
     statusChangedAt: statusChange(nextStatus),
     startedAt: started,
@@ -136,16 +137,23 @@ export async function setStatus(
       changes.progress = episodes;
       changes.progressBeforeCompleted = sql`CASE WHEN ${listEntries.status} = 'completed' THEN ${before} ELSE ${progress} END`;
     }
-    changes.finishedAt = sql`COALESCE(${listEntries.finishedAt}, ${today()}::date)`;
+    const { finishedAt, previousFinishedAt: previous, startedAt } = listEntries;
+    const restored = sql`CASE WHEN ${previous} >= COALESCE(${startedAt}, '-infinity'::date) THEN ${previous} END`;
+    changes.finishedAt = sql`COALESCE(${finishedAt}, ${restored}, ${today()}::date)`;
+    changes.previousFinishedAt = null;
   }
+  // Finished on an earlier day, so leaving "completed" may be a slip.
+  const leavesOldFinish = sql`(${listEntries.status} = 'completed' AND ${listEntries.finishedAt} < ${today()}::date)`;
   if (status !== "completed") {
     const undoes = sql`(${listEntries.status} = 'completed' AND ${before} IS NOT NULL)`;
     changes.progress = sql`CASE WHEN ${undoes} THEN ${before} ELSE ${progress} END`;
     changes.progressBeforeCompleted = null;
     changes.finishedAt = sql`CASE WHEN NOT ${undoes} THEN ${listEntries.finishedAt} END`;
+    changes.previousFinishedAt = sql`CASE WHEN ${leavesOldFinish} THEN ${listEntries.finishedAt} ELSE ${listEntries.previousFinishedAt} END`;
   }
   if (status === "watching") {
-    changes.startedAt = sql`COALESCE(${listEntries.startedAt}, ${today()}::date)`;
+    // A show finished long ago was not started today, even if nobody noted when.
+    changes.startedAt = sql`CASE WHEN ${leavesOldFinish} THEN ${listEntries.startedAt} ELSE COALESCE(${listEntries.startedAt}, ${today()}::date) END`;
   }
   // Otherwise finishing it later would keep the old date.
   if (status === "watching" || status === "planning") changes.finishedAt = null;
@@ -267,7 +275,7 @@ export async function setDates(
   }
   return updateEntry(db, userId, animeId, {
     ...(input.startedAt !== undefined && { startedAt }),
-    ...(input.finishedAt !== undefined && { finishedAt }),
+    ...(input.finishedAt !== undefined && { finishedAt, previousFinishedAt: null }),
   });
 }
 

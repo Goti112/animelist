@@ -14,6 +14,7 @@ const ERRORS: Record<StartImportError, string> = {
   unauthorized: "Your session has ended. Sign in again to import.",
   invalid_username: "Enter a valid username.",
   invalid_file: "That isn't a MyAnimeList anime export.",
+  empty_list: "There is no anime in that file.",
   file_too_large: "That file is too big (max 4 MB).",
   already_running: "An import is already running.",
   mal_not_configured: "Importing by MyAnimeList username isn't available. Upload your export file.",
