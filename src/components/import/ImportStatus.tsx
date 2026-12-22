@@ -95,8 +95,9 @@ export function ImportStatus({ initial }: { initial: ImportJob }) {
         ) : (
           <>
             <p className="font-semibold">
-              {job.added} added · {job.updated} updated · {job.unchanged} unchanged ·{" "}
-              {job.skipped.length} skipped
+              {job.processed === 0
+                ? "That list has no anime in it."
+                : `${job.added} added · ${job.updated} updated · ${job.unchanged} unchanged · ${job.skipped.length} skipped`}
             </p>
             {job.added + job.updated > 0 && (
               <Link href="/list?status=completed" className="btn btn-primary btn-sm w-fit">

@@ -1,0 +1,1 @@
+ALTER TABLE "list_entries" ADD COLUMN "previous_finished_at" date;

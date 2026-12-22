@@ -56,6 +56,7 @@ export async function mergeImportedEntry(
       set: {
         progress: sql`CASE WHEN ${advances} THEN ${furthest} ELSE ${local.progress} END`,
         progressBeforeCompleted: sql`CASE WHEN NOT ${advances} THEN ${local.progressBeforeCompleted} END`,
+        previousFinishedAt: sql`CASE WHEN NOT ${advances} THEN ${local.previousFinishedAt} END`,
         status: mergedStatus,
         // Imports are not news for the user's followers.
         statusChangedAt: sql`CASE WHEN ${mergedStatus} = ${local.status} THEN ${local.statusChangedAt} END`,
