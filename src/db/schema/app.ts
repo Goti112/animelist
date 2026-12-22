@@ -78,6 +78,7 @@ export const listEntries = pgTable(
     unique("list_entries_user_anime_unique").on(t.userId, t.animeId),
     unique("list_entries_user_favorite_unique").on(t.userId, t.favoritePosition),
     index("list_entries_user_status_idx").on(t.userId, t.status),
+    index("list_entries_anime_idx").on(t.animeId),
     index("list_entries_user_activity_idx").on(t.userId, t.statusChangedAt),
     check("list_entries_progress_check", sql`${t.progress} >= 0`),
     check("list_entries_favorite_check", sql`${t.favoritePosition} BETWEEN 1 AND 10`),
