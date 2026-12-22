@@ -4,6 +4,7 @@ import { type FormEvent, useActionState, useState } from "react";
 import { renameAction } from "@/app/settings/actions";
 import { authClient } from "@/lib/auth-client";
 import { authProblem } from "@/lib/auth-problem";
+import { useReady } from "@/components/ui/useReady";
 
 type Message = { ok: boolean; message: string } | null;
 
@@ -48,6 +49,7 @@ export function UsernameForm({ username }: { username: string }) {
 }
 
 export function PasswordForm() {
+  const ready = useReady();
   const [state, setState] = useState<Message>(null);
   const [pending, setPending] = useState(false);
 
@@ -89,7 +91,7 @@ export function PasswordForm() {
         New password
         <input name="new" type="password" required minLength={8} autoComplete="new-password" className="field font-normal" />
       </label>
-      <button disabled={pending} className="btn">
+      <button disabled={!ready || pending} className="btn">
         Change password
       </button>
       <Result state={state} />
@@ -99,6 +101,7 @@ export function PasswordForm() {
 
 /** `hasPassword` is false for accounts that only use Google. */
 export function DeleteAccount({ username, hasPassword }: { username: string; hasPassword: boolean }) {
+  const ready = useReady();
   const [state, setState] = useState<Message>(null);
   const [pending, setPending] = useState(false);
 
@@ -149,7 +152,7 @@ export function DeleteAccount({ username, hasPassword }: { username: string; has
             <input name="password" type="password" required autoComplete="current-password" className="field font-normal" />
           </label>
         )}
-        <button disabled={pending} className="btn border-danger text-danger">
+        <button disabled={!ready || pending} className="btn border-danger text-danger">
           Delete account for good
         </button>
         <Result state={state} />

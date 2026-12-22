@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { authProblem } from "@/lib/auth-problem";
+import { useReady } from "@/components/ui/useReady";
 import { withNext } from "@/lib/next-path";
 import { useNextPath } from "./useNextPath";
 
@@ -33,6 +34,7 @@ export function AuthForm({
   const copy = COPY[mode];
   const isSignUp = mode === "sign-up";
   const next = useNextPath();
+  const ready = useReady();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -95,7 +97,7 @@ export function AuthForm({
             {error}
           </p>
         )}
-        <button disabled={pending} className="btn btn-primary">
+        <button disabled={!ready || pending} className="btn btn-primary">
           {copy.submit}
         </button>
       </form>
