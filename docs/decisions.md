@@ -51,3 +51,5 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 2. Fusionar y esperar al despliegue.
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.
 4. Buscar en los registros «Rate limiting could not determine a client IP». Si aparece, todos comparten el mismo límite de intentos: hay que fijar `advanced.ipAddress.ipAddressHeaders` en `src/server/auth/auth.ts`.
+
+Al añadir después las claves de correo, Google o MyAnimeList en Vercel hay que volver a desplegar: parte de las páginas se prepara al compilar.
