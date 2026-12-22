@@ -11,6 +11,7 @@ import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
 import type { ListStatus } from "@/db/schema";
 import { isListStatus, STATUS_LABELS } from "@/lib/list-status";
+import { pathOf, withNext } from "@/lib/next-path";
 import { getUserId } from "@/server/auth/session";
 import { getListPage, LIST_SORTS, type ListSort } from "@/server/list/service";
 import { getProfileByUserId } from "@/server/profiles/service";
@@ -23,12 +24,13 @@ const isSort = (value: unknown): value is ListSort => LIST_SORTS.includes(value 
 
 async function ListContent({ searchParams }: { searchParams: SearchParams }) {
   const userId = await getUserId();
-  if (!userId) redirect("/sign-in");
+  const params = await searchParams;
+  const here = pathOf("/list", params);
+  if (!userId) redirect(withNext("/sign-in", here));
   const db = getDb();
   const profile = await getProfileByUserId(db, userId);
-  if (!profile) redirect("/onboarding");
+  if (!profile) redirect(withNext("/onboarding", here));
 
-  const params = await searchParams;
   const status = isListStatus(params.status) ? params.status : "watching";
   const sort = isSort(params.sort) ? params.sort : "updated";
   const query = typeof params.q === "string" ? params.q.trim() : "";

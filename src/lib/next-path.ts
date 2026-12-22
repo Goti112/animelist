@@ -21,3 +21,14 @@ export function nextPath(search: string): string | null {
 
 export const withNext = (href: string, next: string | null) =>
   next ? `${href}?${new URLSearchParams({ next })}` : href;
+
+export function pathOf(
+  pathname: string,
+  params: Record<string, string | string[] | undefined>,
+): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) {
+    for (const one of value === undefined ? [] : [value].flat()) query.append(name, one);
+  }
+  return query.size ? `${pathname}?${query}` : pathname;
+}

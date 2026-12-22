@@ -11,6 +11,22 @@ const MESSAGES: Record<ActionError | "network", string> = {
   network: "Couldn't save. Check your connection and try again.",
 };
 
+const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+let unsaved = 0;
+
+/**
+ * Changes go one after another, and closing the tab would lose those still waiting. Counted
+ * for the whole app, since the row or the page they came from may be gone by then.
+ */
+async function guarded<T>(work: () => Promise<T>): Promise<T> {
+  if (unsaved++ === 0) window.addEventListener("beforeunload", warn);
+  try {
+    return await work();
+  } finally {
+    if (--unsaved === 0) window.removeEventListener("beforeunload", warn);
+  }
+}
+
 /**
  * Runs server actions in a transition. While one runs, `optimistic` (called first) shows its
  * expected result; on failure that goes away by itself and `error` explains why.
@@ -25,19 +41,11 @@ export function useSave() {
     return () => clearTimeout(timer);
   }, [error]);
 
-  // Changes go one after another; closing the tab would lose those still waiting.
-  useEffect(() => {
-    if (!pending) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [pending]);
-
   function save(action: () => Promise<ActionResult>, optimistic?: () => void) {
     setError(null);
     startTransition(async () => {
       optimistic?.();
-      const result = await action().catch(() => null);
+      const result = await guarded(action).catch(() => null);
       if (!result?.ok) setError(MESSAGES[result?.error ?? "network"]);
     });
   }

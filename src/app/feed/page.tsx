@@ -9,6 +9,7 @@ import { RemoveFollowerButton } from "@/components/social/RemoveFollowerButton";
 import { Empty } from "@/components/ui/Empty";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import { pathOf, withNext } from "@/lib/next-path";
 import { getUserId } from "@/server/auth/session";
 import { getProfileByUserId } from "@/server/profiles/service";
 import { getFeed } from "@/server/social/feed";
@@ -20,12 +21,13 @@ type SearchParams = PageProps<"/feed">["searchParams"];
 
 async function Feed({ searchParams }: { searchParams: SearchParams }) {
   const userId = await getUserId();
-  if (!userId) redirect("/sign-in");
+  const params = await searchParams;
+  const here = pathOf("/feed", params);
+  if (!userId) redirect(withNext("/sign-in", here));
   const db = getDb();
   const profile = await getProfileByUserId(db, userId);
-  if (!profile) redirect("/onboarding");
+  if (!profile) redirect(withNext("/onboarding", here));
 
-  const params = await searchParams;
   const query = typeof params.who === "string" ? params.who.trim() : "";
   const before = typeof params.before === "string" ? params.before : undefined;
   const [feed, following, followers, found] = await Promise.all([

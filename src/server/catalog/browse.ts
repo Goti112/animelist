@@ -4,7 +4,6 @@ import {
   count,
   eq,
   exists,
-  getTableColumns,
   gt,
   inArray,
   lt,
@@ -139,52 +138,58 @@ export async function getGenreShows(
   return { name, ...(await pageOfShows(db, inArray(anime.id, tagged), request)) };
 }
 
-/**
- * Shows sharing genres with this one, the closest and best known first. Leaves out adult shows and, given `userId`, what they have
- * started: a plan to watch stays, or adding one from here would make it vanish.
- */
-export async function getSimilarShows(
-  db: Db,
-  animeId: number,
-  { userId, limit = 6 }: { userId?: string; limit?: number } = {},
-): Promise<Anime[]> {
+/** Only among the best known: looking through all 22,000 shows finds little worth seeing. */
+const SIMILAR_AMONG = 2000;
+const MAX_SIMILAR = 60;
+
+/** Ids of shows sharing genres with this one, the closest and best known first. No adult ones. */
+export async function findSimilar(db: Db, animeId: number): Promise<number[]> {
   const own = await db
     .select({ id: animeGenres.genreId })
     .from(animeGenres)
     .where(eq(animeGenres.animeId, animeId));
   if (!own.length) return [];
+  const known = db
+    .select({ id: anime.id, popularity: anime.popularity })
+    .from(anime)
+    .where(and(eq(anime.isAdult, false), ne(anime.id, animeId)))
+    .orderBy(...bestKnownFirst)
+    .limit(SIMILAR_AMONG)
+    .as("known");
   const isShared = inArray(animeGenres.genreId, own.map((genre) => genre.id));
-  const shared = sql<number>`count(*) filter (where ${isShared})`;
-  const candidates = db
-    .select({
-      id: animeGenres.animeId,
-      likeness: sql<number>`${shared}::float / (${own.length} + count(*) - ${shared})`.as("likeness"),
-    })
-    .from(animeGenres)
-    .groupBy(animeGenres.animeId)
+  const shared = sql`count(*) filter (where ${isShared})`;
+  const likeness = sql`${shared}::float / (${own.length} + count(*) - ${shared})`;
+  const rows = await db
+    .select({ id: known.id })
+    .from(known)
+    .innerJoin(animeGenres, eq(animeGenres.animeId, known.id))
+    .groupBy(known.id, known.popularity)
     .having(sql`${shared} > 0`)
-    .as("candidates");
-  const listed = db
+    .orderBy(sql`${likeness} * ln(2 + coalesce(${known.popularity}, 0)) desc`, asc(known.id))
+    .limit(MAX_SIMILAR);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The first of these shows, in their order, that `userId` has not started. A plan to watch
+ * stays, or adding one from the page would make it vanish.
+ */
+export async function getUnstarted(
+  db: Db,
+  ids: number[],
+  { userId, limit = 6 }: { userId: string | null; limit?: number },
+): Promise<Anime[]> {
+  if (!ids.length) return [];
+  const started = db
     .select({ id: listEntries.animeId })
     .from(listEntries)
     .where(and(eq(listEntries.userId, userId ?? ""), ne(listEntries.status, "planning")));
-  return db
-    .select(getTableColumns(anime))
-    .from(candidates)
-    .innerJoin(anime, eq(anime.id, candidates.id))
-    .where(
-      and(
-        ne(anime.id, animeId),
-        eq(anime.isAdult, false),
-        userId ? notInArray(anime.id, listed) : undefined,
-      ),
-    )
-    .orderBy(
-      // By genres alone, obscure specials that happen to share them all come first.
-      sql`${candidates.likeness} * ln(2 + coalesce(${anime.popularity}, 0)) desc`,
-      ...bestKnownFirst,
-    )
-    .limit(limit);
+  const rows = await db
+    .select()
+    .from(anime)
+    .where(and(inArray(anime.id, ids), userId ? notInArray(anime.id, started) : undefined));
+  const place = new Map(ids.map((id, i) => [id, i]));
+  return rows.sort((a, b) => place.get(a.id)! - place.get(b.id)!).slice(0, limit);
 }
 
 /** The season `by` places after (or before) this one. */

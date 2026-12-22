@@ -72,6 +72,11 @@ export function AccountMenu({ username }: { username: string | null }) {
           id="account-menu"
           className="absolute right-0 z-40 mt-2 w-48 rounded-lg border bg-surface p-1 text-[0.9375rem] shadow-lg"
         >
+          {!username && (
+            <Link href="/onboarding" onClick={() => setOpen(false)} className={ITEM}>
+              Choose a username
+            </Link>
+          )}
           {username && (
             <>
               <Link href={`/u/${username}`} onClick={() => setOpen(false)} className={ITEM}>

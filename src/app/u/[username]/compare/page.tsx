@@ -62,9 +62,10 @@ function ScoreTable({ name, shows, them }: { name: string; shows: ComparedShow[]
 
 async function Compare({ params }: { params: Params }) {
   const [{ username }, viewerId] = await Promise.all([params, getUserId()]);
-  if (!viewerId) redirect(withNext("/sign-in", `/u/${encodeURIComponent(username)}/compare`));
+  const here = `/u/${encodeURIComponent(username)}/compare`;
+  if (!viewerId) redirect(withNext("/sign-in", here));
   const db = getDb();
-  if (!(await getProfileByUserId(db, viewerId))) redirect("/onboarding");
+  if (!(await getProfileByUserId(db, viewerId))) redirect(withNext("/onboarding", here));
   const result = await compareWith(db, { username, viewerId });
   if (!result) notFound();
   if (result.kind !== "visible") {

@@ -92,7 +92,13 @@ export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: bo
       {google && (
         <button
           type="button"
-          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: next ?? "/list" })}
+          onClick={() =>
+            authClient.signIn.social({
+              provider: "google",
+              callbackURL: next ?? "/list",
+              newUserCallbackURL: withNext("/onboarding", next),
+            })
+          }
           className="btn"
         >
           Continue with Google
