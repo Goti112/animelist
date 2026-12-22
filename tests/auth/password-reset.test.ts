@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { verification } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { resetMail, tooManyResets } from "@/server/auth/password-reset";
+import { dropResets, mayMailReset, resetMail } from "@/server/auth/password-reset";
 import { mailer } from "@/server/mail";
 
 describe("mailer", () => {
@@ -36,31 +36,54 @@ describe("mailer", () => {
 
 it("the mail links to our own page, whatever host the request named", () => {
   const { text } = resetMail("https://animelist.test", "a/b");
-  expect(text).toContain("https://animelist.test/reset-password?token=a%2Fb");
+  expect(text).toContain("https://animelist.test/reset-password#token=a%2Fb");
 });
 
-describe("tooManyResets", () => {
+describe("mayMailReset", () => {
   let db: Db;
+  let tokens = 0;
   beforeEach(async () => {
     db = await createTestDb();
   });
-  const ask = (value: string, minutesAgo = 0, prefix = "reset-password") =>
-    db.insert(verification).values({
-      id: crypto.randomUUID(),
-      identifier: `${prefix}:${crypto.randomUUID()}`,
-      value,
-      expiresAt: new Date(Date.now() + 3_600_000),
-      createdAt: new Date(Date.now() - minutesAgo * 60_000),
+  /** Better Auth stores the token before asking us to mail it. */
+  const ask = async (userId: string, minutesAgo = 0) => {
+    const token = `t${++tokens}`;
+    const createdAt = new Date(Date.now() - minutesAgo * 60_000);
+    await db.insert(verification).values({
+      id: token,
+      identifier: `reset-password:${token}`,
+      value: userId,
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 3_600_000),
     });
+    return token;
+  };
+  const stored = async () => (await db.select().from(verification)).map((row) => row.id);
 
-  it("allows three an hour for each person", async () => {
-    for (let i = 0; i < 3; i++) await ask("ana");
-    await ask("ana", 90);
-    await ask("ana", 0, "other");
-    await ask("ben");
-    expect(await tooManyResets(db, "ana")).toBe(false);
+  it("allows three an hour, whatever was asked for in between", async () => {
+    const mailed: number[] = [];
+    // Somebody asks every five minutes for two hours.
+    for (let minutesAgo = 120; minutesAgo >= 0; minutesAgo -= 5) {
+      const now = new Date(Date.now() - minutesAgo * 60_000);
+      if (await mayMailReset(db, "ana", await ask("ana", minutesAgo), now)) mailed.push(minutesAgo);
+    }
+    expect(mailed).toEqual([120, 115, 110, 60, 55, 50, 0]);
+    expect(await mayMailReset(db, "ben", await ask("ben"))).toBe(true);
+  });
+
+  it("mails three of those asked for at once, and forgets the rest", async () => {
+    const asked = [];
+    for (let i = 0; i < 6; i++) asked.push(await ask("ana"));
+    const allowed = await Promise.all(asked.map((token) => mayMailReset(db, "ana", token)));
+    expect(allowed.filter(Boolean)).toHaveLength(3);
+    expect(await stored()).toHaveLength(3);
+  });
+
+  it("dropResets cancels every link of one person", async () => {
     await ask("ana");
-    expect(await tooManyResets(db, "ana")).toBe(true);
-    expect(await tooManyResets(db, "ben")).toBe(false);
+    await ask("ana");
+    const kept = await ask("ben");
+    await dropResets(db, "ana");
+    expect(await stored()).toEqual([kept]);
   });
 });

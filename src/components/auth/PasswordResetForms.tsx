@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
@@ -52,6 +52,9 @@ export function ForgotPasswordForm() {
           If there is an account with that address, the link is on its way. It works for one hour.
         </p>
         <p className="text-sm text-muted">Nothing after a few minutes? Look in the spam folder.</p>
+        <button type="button" onClick={() => setState("idle")} className="btn w-fit">
+          Use another address
+        </button>
       </Page>
     );
   }
@@ -77,12 +80,26 @@ export function ForgotPasswordForm() {
 
 export function ResetPasswordForm() {
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
+  const [token, setToken] = useState("");
+
+  // Taken out of the address, and so out of the browser's history.
+  useEffect(() => {
+    function takeToken() {
+      const found = new URLSearchParams(window.location.hash.slice(1)).get("token");
+      if (!found) return;
+      setToken(found);
+      setState("idle");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    takeToken();
+    window.addEventListener("hashchange", takeToken);
+    return () => window.removeEventListener("hashchange", takeToken);
+  }, []);
   const [error, setError] = useState<ReactNode>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const newPassword = String(new FormData(e.currentTarget).get("password"));
-    const token = new URLSearchParams(window.location.search).get("token") ?? "";
     setState("pending");
     setError(null);
     const result = await authClient.resetPassword({ newPassword, token }).catch(() => null);

@@ -39,10 +39,12 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Al importar, una fecha que dejaría el final antes del inicio no se guarda.
 - Si sacas de "Completed" una serie terminada otro día y la devuelves sin tocar los episodios, recupera su fecha de fin.
 - Recuperar la contraseña está construido y oculto hasta que se configuren `RESEND_API_KEY` y `EMAIL_FROM`. El enlace dura una hora, sirve una vez, cierra las demás sesiones y como mucho se mandan tres por hora a cada persona. Elegí Resend porque basta una clave; cambiarlo es tocar solo `src/server/mail.ts`.
+- Los intentos de entrar, registrarse y pedir contraseña se cuentan en la base de datos, para que el límite valga en todos los servidores.
+- **Pendiente:** antes de invitar a mucha gente con el correo activado, conviene un tope diario de envíos (Resend ya trae el suyo en el plan gratuito).
 - **Pendiente:** no se comprueba que el correo con el que alguien se registra sea suyo.
 
 ## Al publicar
 
-1. Aplicar las migraciones 0003 a 0007 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
+1. Aplicar las migraciones 0003 a 0008 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
 2. Fusionar y esperar al despliegue.
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.

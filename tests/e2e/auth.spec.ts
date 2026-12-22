@@ -106,6 +106,7 @@ test("a forgotten password can be replaced from a mail, once", async ({ page, ne
   await page.getByLabel("New password").fill("a-brand-new-battery");
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(page.getByText("Password changed")).toBeVisible();
+  expect(page.url()).not.toContain("token");
   // Whoever was in with the old one is out.
   await elsewhere.goto("/list");
   await expect(elsewhere).toHaveURL(/\/sign-in/);

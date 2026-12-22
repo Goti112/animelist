@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addToListAction } from "@/app/list/actions";
 import { ErrorToast, useSave } from "./useSave";
 
@@ -9,7 +9,14 @@ export function AddToListButton({ animeId, title }: { animeId: number; title?: s
   const [added, setAdded] = useState(false);
   const { save, pending, error } = useSave();
   // Next keeps pages one has left. On coming back, the page itself knows what is on the list.
-  useEffect(() => () => setAdded(false), []);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      setAdded(false);
+    };
+  }, []);
 
   if (added) return <OnYourList />;
   return (
@@ -20,7 +27,7 @@ export function AddToListButton({ animeId, title }: { animeId: number; title?: s
         onClick={() =>
           save(async () => {
             const result = await addToListAction(animeId);
-            if (result.ok) setAdded(true);
+            if (result.ok && shown.current) setAdded(true);
             return result;
           })
         }
