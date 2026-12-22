@@ -2,7 +2,7 @@
 
 import Form from "next/form";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useOptimistic, useRef, useTransition } from "react";
 import { CommitSelect } from "@/components/ui/CommitSelect";
 import type { ListStatus } from "@/db/schema";
 import type { ListSort } from "@/server/list/service";
@@ -23,6 +23,9 @@ export function ListFilters({
   query: string;
 }) {
   const router = useRouter();
+  // The choice stays in view while its page loads.
+  const [shown, setShown] = useOptimistic(sort);
+  const [, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   /** With the title as typed so far, submitted or not. */
   const href = (next: string) => {
@@ -44,8 +47,13 @@ export function ListFilters({
         Sort by
         <CommitSelect
           name="sort"
-          value={sort}
-          onCommit={(next) => router.push(href(next))}
+          value={shown}
+          onCommit={(next) =>
+            startTransition(() => {
+              setShown(next as ListSort);
+              router.push(href(next));
+            })
+          }
           className="field field-sm text-ink"
         >
           {Object.entries(SORT_LABELS).map(([value, label]) => (

@@ -5,6 +5,10 @@ import { type ComponentProps, useRef, useState } from "react";
 /** Keys that step through the options of a closed select, one change each. */
 const STEPS = /^(Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|.)$/;
 
+/** Apple's systems open the menu with the arrows instead, and report only the final choice. */
+const opensMenu = (key: string) =>
+  key === " " || (/Mac|iPhone|iPad/.test(navigator.userAgent) && key.startsWith("Arrow"));
+
 /**
  * A select that reports a choice, not every option passed on the way to it: moving with the
  * keyboard waits for Enter or for leaving the field, and Escape goes back.
@@ -33,7 +37,7 @@ export function CommitSelect({
         stepping.current = false;
       }}
       onKeyDown={(e) => {
-        stepping.current = STEPS.test(e.key) && e.key !== " " && !e.altKey;
+        stepping.current = STEPS.test(e.key) && !opensMenu(e.key) && !e.altKey;
         if (e.key === "Enter" && draft !== null) {
           e.preventDefault();
           commit(draft);

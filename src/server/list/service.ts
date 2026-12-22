@@ -139,9 +139,10 @@ export async function setStatus(
     changes.finishedAt = sql`COALESCE(${listEntries.finishedAt}, ${today()}::date)`;
   }
   if (status !== "completed") {
-    changes.progress = sql`COALESCE(${before}, ${progress})`;
+    const undoes = sql`(${listEntries.status} = 'completed' AND ${before} IS NOT NULL)`;
+    changes.progress = sql`CASE WHEN ${undoes} THEN ${before} ELSE ${progress} END`;
     changes.progressBeforeCompleted = null;
-    changes.finishedAt = sql`CASE WHEN ${before} IS NULL THEN ${listEntries.finishedAt} END`;
+    changes.finishedAt = sql`CASE WHEN NOT ${undoes} THEN ${listEntries.finishedAt} END`;
   }
   if (status === "watching") {
     changes.startedAt = sql`COALESCE(${listEntries.startedAt}, ${today()}::date)`;

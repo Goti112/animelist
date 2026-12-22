@@ -489,3 +489,11 @@ describe("setDates", () => {
     expect(await setDates(db, "b", await given(12), { startedAt: "2026-01-01" })).toBeNull();
   });
 });
+
+it("progress left behind by an old completion is not brought back once the show moved on", async () => {
+  const animeId = await given(24, { progress: 20, progressBeforeCompleted: 3 });
+  expect(await setStatus(db, "a", animeId, "paused")).toMatchObject({
+    progress: 20,
+    progressBeforeCompleted: null,
+  });
+});

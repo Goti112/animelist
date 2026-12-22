@@ -4,6 +4,8 @@ import type { ScoreCategory } from "@/lib/scores";
 export interface EntryState {
   status: ListStatus;
   progress: number;
+  /** Where it was when completed by hand; leaving "completed" goes back there. */
+  progressBeforeCompleted: number | null;
   scoreX10: number | null;
   categories: Record<ScoreCategory, number | null>;
 }
@@ -19,6 +21,7 @@ export function toEntryState(entry: ListEntry): EntryState {
   return {
     status: entry.status,
     progress: entry.progress,
+    progressBeforeCompleted: entry.progressBeforeCompleted,
     scoreX10: entry.scoreX10,
     categories: {
       story: entry.storyX10,
@@ -47,11 +50,18 @@ export function applyChange(
       const reopens =
         change.type === "progress" && state.status === "completed" && episodes !== null;
       const status = completes ? "completed" : starts || reopens ? "watching" : state.status;
-      return { ...state, progress, status };
+      return { ...state, progress, progressBeforeCompleted: null, status };
     }
     case "status": {
-      const completes = change.status === "completed" && episodes !== null;
-      return { ...state, status: change.status, progress: completes ? episodes : state.progress };
+      const { status } = change;
+      const wasCompleted = state.status === "completed";
+      if (status === "completed") {
+        if (episodes === null) return { ...state, status };
+        const before = wasCompleted ? state.progressBeforeCompleted : state.progress;
+        return { ...state, status, progress: episodes, progressBeforeCompleted: before };
+      }
+      const before = wasCompleted ? state.progressBeforeCompleted : null;
+      return { ...state, status, progress: before ?? state.progress, progressBeforeCompleted: null };
     }
     case "score":
       return { ...state, scoreX10: parseX10(change.score) };
