@@ -202,6 +202,14 @@ async function Profile({ params, searchParams }: Props) {
         </header>
         <Favourites favorites={profile.favorites} isOwner={isOwner} />
         <Stats stats={profile.stats} />
+        {profile.latestYear && (
+          <Link
+            href={`/u/${profile.username}/year/${profile.latestYear}`}
+            className="btn -mt-4 w-fit"
+          >
+            {isOwner ? "Your" : `${profile.username}'s`} {profile.latestYear} in review
+          </Link>
+        )}
         <ShowList profile={profile} />
       </div>
     </SaveProvider>
