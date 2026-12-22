@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
-import { retryConnecting } from "@/db/client";
+import { keepConnected } from "@/db/client";
 
 /** A pool whose first `failures` tries to open a connection fail. */
 function poolFailing(failures: number) {
@@ -20,11 +20,11 @@ function poolFailing(failures: number) {
     end() {}
   }
   const pool = new Pool({ Client: Client as never });
-  retryConnecting(pool, 0);
+  keepConnected(pool, 0);
   return { pool, tries: () => tries };
 }
 
-describe("retryConnecting", () => {
+describe("keepConnected", () => {
   it("tries again when a connection cannot be opened", async () => {
     const forQuery = poolFailing(1);
     expect((await forQuery.pool.query("select 1")).rows).toEqual(["answer"]);
@@ -48,5 +48,29 @@ describe("retryConnecting", () => {
     client.release();
     await expect(pool.query("select 1")).rejects.toThrow("lost while answering");
     expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces connections that died while the server was asleep", async () => {
+    // Asleep, only the clock moves on: the pool's own timer to close idle ones does not.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { pool, tries } = poolFailing(0);
+      const held = await Promise.all([pool.connect(), pool.connect()]);
+      for (const client of held) {
+        vi.spyOn(client, "query").mockImplementation(((...args: unknown[]) => {
+          (args.at(-1) as (error: Error) => void)(new Error("Connection terminated unexpectedly"));
+        }) as never);
+        client.release();
+      }
+      vi.setSystemTime(Date.now() + 60_000);
+      expect((await pool.query("select 1")).rows).toEqual(["answer"]);
+      expect(tries()).toBe(3);
+      expect(pool.totalCount).toBe(1);
+
+      await pool.query("select 1");
+      expect(tries()).toBe(3); // Used a moment ago: kept.
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

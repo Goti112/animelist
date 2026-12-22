@@ -10,18 +10,31 @@ export type Db = NeonDatabase<typeof schema>;
 let instance: Db | undefined;
 
 const CONNECT_TRIES = 3;
+const MAX_IDLE_MS = 10_000;
 
 /**
- * Tries again when a connection cannot be opened, as Neon's now and then cannot. Safe for any
- * query, since none has been sent by then; one that fails later is never repeated.
+ * Hands out only connections likely to work: tries again when one cannot be opened, and
+ * replaces those left idle for long. Vercel puts the server to sleep between visits, when
+ * the pool's timer that closes them stops too, and they are dead by the time it wakes up.
+ * Safe for any query, since none has been sent by then; one that fails later is never repeated.
  */
-export function retryConnecting(pool: PgPool | NeonPool, waitMs = 100) {
-  type Done = (error: unknown, ...rest: unknown[]) => void;
-  const open = pool.connect.bind(pool) as (done: Done) => void;
+export function keepConnected(pool: PgPool | NeonPool, waitMs = 100) {
+  type Client = { release(destroy?: boolean): void };
+  type Done = (error: unknown, client?: Client, ...rest: unknown[]) => void;
+  const idleSince = new WeakMap<object, number>();
+  (pool as PgPool).on("release", (_error, client) => idleSince.set(client, Date.now()));
+
+  const open = pool.connect.bind(pool) as unknown as (done: Done) => void;
   const attempt = (done: Done, tries: number) =>
-    open((error, ...rest) => {
-      if (error && tries < CONNECT_TRIES) setTimeout(attempt, waitMs * tries, done, tries + 1);
-      else done(error, ...rest);
+    open((error, client, ...rest) => {
+      if (error && tries < CONNECT_TRIES) {
+        setTimeout(attempt, waitMs * tries, done, tries + 1);
+      } else if (client && Date.now() - (idleSince.get(client) ?? Infinity) > MAX_IDLE_MS) {
+        client.release(true);
+        attempt(done, tries);
+      } else {
+        done(error, client, ...rest);
+      }
     });
   // Queries on the pool come through here too, with a callback.
   const connect = (done?: Done) =>
@@ -40,7 +53,7 @@ function connect(url: string): Db {
   if (new URL(url).hostname.endsWith(".neon.tech")) {
     const pool = new NeonPool({ connectionString: url });
     pool.on("error", onError);
-    retryConnecting(pool);
+    keepConnected(pool);
     return drizzleNeon(pool, { schema });
   }
   const pool = new PgPool({ connectionString: url });
