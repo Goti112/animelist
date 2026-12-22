@@ -414,3 +414,15 @@ export async function getAnimeUserStats(
     averageX10: row.average === null ? null : Math.round(Number(row.average)),
   };
 }
+
+/** The AniList id of a planned show at random, those already out first; null without any. */
+export async function pickPlanned(db: Db, userId: string): Promise<number | null> {
+  const [show] = await db
+    .select({ anilistId: anime.anilistId })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(and(eq(listEntries.userId, userId), eq(listEntries.status, "planning")))
+    .orderBy(sql`${anime.status} is not distinct from 'NOT_YET_RELEASED'`, sql`random()`)
+    .limit(1);
+  return show?.anilistId ?? null;
+}

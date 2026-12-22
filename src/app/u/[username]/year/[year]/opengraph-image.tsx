@@ -40,18 +40,22 @@ export default async function Image({
   }
 
   const covers = await loadCovers(page.best.flatMap((show) => show.coverUrl ?? []));
-  const facts = [
-    `${count(page.finished, "show")} finished`,
-    count(page.episodes, "episode"),
-    ...(page.minutes >= 60 ? [watchingTime(page.minutes)] : []),
-  ];
+  const facts = page.finished
+    ? [
+        `${count(page.finished, "show")} finished`,
+        count(page.episodes, "episode"),
+        ...(page.minutes >= 60 ? [watchingTime(page.minutes)] : []),
+      ]
+    : ["Nothing finished yet"];
   return new ImageResponse(
     <ShareCard>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <div style={{ fontSize: page.username.length > 11 ? 56 : 80 }}>{`@${page.username}'s ${year}`}</div>
         <div style={{ fontSize: 32 }}>{APP_NAME}</div>
       </div>
-      {covers.length > 0 ? <Covers urls={covers} /> : <Strip seen={8} of={12} height={36} />}
+      {covers.length > 0 ? <Covers urls={covers} /> : (
+        <Strip seen={page.finished ? 8 : 0} of={12} height={36} />
+      )}
       <div style={{ fontSize: 40 }}>{facts.join("  ·  ")}</div>
     </ShareCard>,
     options,

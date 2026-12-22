@@ -12,6 +12,7 @@ import {
   getListPage,
   getUserList,
   incrementProgress,
+  pickPlanned,
   InvalidDateError,
   InvalidProgressError,
   removeFromList,
@@ -556,5 +557,34 @@ describe("leaving completed by mistake", () => {
     await setStatus(db, "a", cleared, "paused");
     await setDates(db, "a", cleared, { finishedAt: null });
     expect((await setStatus(db, "a", cleared, "completed"))?.finishedAt).toBe(TODAY);
+  });
+});
+
+describe("pickPlanned", () => {
+  beforeEach(() => addUser(db, "picker"));
+
+  it("picks among what is planned, and in time everything", async () => {
+    const planned = [await addAnime(db, 12), await addAnime(db, 12)];
+    for (const id of planned) await addToList(db, "picker", id);
+    const watching = await addAnime(db, 12);
+    await addToList(db, "picker", watching);
+    await setStatus(db, "picker", watching, "watching");
+    const ids = await db.query.anime.findMany({ columns: { id: true, anilistId: true } });
+    const idOf = new Map(ids.map((show) => [show.anilistId, show.id]));
+    const picked = new Set<number | undefined>();
+    for (let i = 0; i < 60; i++) picked.add(idOf.get((await pickPlanned(db, "picker"))!));
+    expect([...picked].sort()).toEqual(planned.sort());
+  });
+
+  it("leaves what is not out yet for when there is nothing else", async () => {
+    const later = await addAnime(db, 12, { status: "NOT_YET_RELEASED", anilistId: 900_001 });
+    await addToList(db, "picker", later);
+    expect(await pickPlanned(db, "picker")).toBe(900_001);
+    await addToList(db, "picker", await addAnime(db, 12, { anilistId: 900_002 }));
+    for (let i = 0; i < 20; i++) expect(await pickPlanned(db, "picker")).toBe(900_002);
+  });
+
+  it("is null when nothing is planned", async () => {
+    expect(await pickPlanned(db, "picker")).toBeNull();
   });
 });
