@@ -16,6 +16,11 @@ export class MalListPrivateError extends Error {
   override name = "MalListPrivateError";
 }
 
+/** MyAnimeList does not take our requests, as with a wrong client id: waiting will not help. */
+export class MalRejectedError extends Error {
+  override name = "MalRejectedError";
+}
+
 /** MyAnimeList is down, rate-limiting us or answering garbage. */
 export class MalUnavailableError extends Error {
   override name = "MalUnavailableError";
@@ -59,6 +64,10 @@ export function createHttpMalClient({
     } catch (cause) {
       throw new MalUnavailableError("MyAnimeList request failed", { cause });
     }
+    if (response.status === 400) {
+      const { message } = await response.json().catch(() => ({}));
+      throw new MalRejectedError(`MyAnimeList rejected the request: ${message}`);
+    }
     if (response.status === 404) throw new MalUserNotFoundError();
     if (response.status === 401 || response.status === 403) throw new MalListPrivateError();
     if (!Array.isArray(body?.data)) {
@@ -90,6 +99,6 @@ export function createHttpMalClient({
 /** Null when no client id is configured: importing by MyAnimeList username is not offered. */
 export function getMalClient(): MalClient | null {
   if (process.env.MAL_MOCK === "1") return createFixtureMalClient();
-  const clientId = process.env.MAL_CLIENT_ID;
+  const clientId = process.env.MAL_CLIENT_ID?.trim();
   return clientId ? createHttpMalClient({ clientId }) : null;
 }

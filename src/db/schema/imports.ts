@@ -27,6 +27,7 @@ export type ImportErrorCode =
   | "user_not_found"
   | "list_private"
   | "source_unavailable"
+  | "source_rejected"
   | "interrupted"
   | "unexpected";
 
