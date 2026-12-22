@@ -29,7 +29,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <SiteHeader />
-        <div id="content" className="flex flex-1 flex-col">
+        {/* A screen tall without the header: the footer starts out of sight, so nothing that loads moves it. */}
+        <div id="content" className="flex flex-1 flex-col min-h-[calc(100dvh-3rem)]">
           {children}
         </div>
         <SiteFooter />

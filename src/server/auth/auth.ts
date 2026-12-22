@@ -42,6 +42,7 @@ export const auth = betterAuth({
   },
   // In the database: each server has a memory of its own, and forgets.
   rateLimit: {
+    enabled: process.env.NODE_ENV === "production",
     storage: "database",
     // It takes a password, so as few tries as signing in.
     customRules: { "/delete-user": { window: 10, max: 3 } },

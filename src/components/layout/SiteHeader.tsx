@@ -39,7 +39,7 @@ export function SiteHeader() {
               className="field field-sm w-full bg-paper"
             />
           </Form>
-          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <div className="ml-auto flex min-h-9 items-center gap-2 lg:ml-0">
             <Suspense fallback={<div className="h-8 w-28" />}>
               <Account />
             </Suspense>

@@ -59,7 +59,14 @@ export default function SeasonPage() {
     <main className="page flex flex-col gap-14">
       <section aria-label="This week" className="flex flex-col gap-4">
         <h1 className="page-title">This week</h1>
-        <Suspense fallback={<RowsSkeleton />}>
+        <Suspense
+          fallback={
+            // As tall as the guide, or nearly: the season below must not jump.
+            <div className="min-h-dvh">
+              <RowsSkeleton />
+            </div>
+          }
+        >
           <Week />
         </Suspense>
       </section>
