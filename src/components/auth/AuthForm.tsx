@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { authProblem } from "@/lib/auth-problem";
 import { withNext } from "@/lib/next-path";
 import { useNextPath } from "./useNextPath";
 
@@ -49,13 +50,13 @@ export function AuthForm({
     ).catch(() => null);
     if (!result || result.error) {
       setError(
-        !result
-          ? "Couldn't reach the server. Check your connection and try again."
-          : result.error?.status === 429
-            ? "Too many tries. Wait a few seconds and try again."
-            : isSignUp
-              ? (result.error?.message ?? "Couldn't create the account.")
-              : "Wrong email or password",
+        authProblem(
+          result?.error ?? null,
+          { INVALID_EMAIL_OR_PASSWORD: "Wrong email or password" },
+          isSignUp
+            ? "Couldn't create the account. Please try again."
+            : "Couldn't sign you in. Please try again.",
+        ),
       );
       setPending(false);
       return;
