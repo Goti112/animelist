@@ -8,7 +8,7 @@ import { nextPath, withNext } from "@/lib/next-path";
 export function SignInLinks() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  const isAuthPage = /^\/(sign-in|sign-up|onboarding)$/.test(pathname);
+  const isAuthPage = /^\/(sign-in|sign-up|onboarding|forgot-password|reset-password)$/.test(pathname);
   const here = search ? `${pathname}?${search}` : pathname;
   const next = isAuthPage ? nextPath(search) : pathname === "/" ? null : here;
   return (

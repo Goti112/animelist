@@ -16,7 +16,7 @@ export function nextPath(search: string): string | null {
   const path = url.pathname + url.search;
   // A path starting with two slashes is another site's address.
   if (url.origin !== BASE || path.startsWith("//")) return null;
-  return /^\/(sign-in|sign-up|onboarding)\b/.test(path) ? null : path;
+  return /^\/(sign-in|sign-up|onboarding|forgot-password|reset-password)\b/.test(path) ? null : path;
 }
 
 export const withNext = (href: string, next: string | null) =>
