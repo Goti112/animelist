@@ -28,6 +28,7 @@ export interface AniListMedia {
   bannerImage: string | null;
   description: string | null;
   averageScore: number | null;
+  isAdult: boolean | null;
   genres: string[];
   studios: { nodes: { id: number; name: string; isAnimationStudio: boolean }[] };
   nextAiringEpisode: { airingAt: number; episode: number } | null;

@@ -211,7 +211,7 @@ describe("user lists, MAL ids and catalog pages", () => {
     expect(await createHttpAniListClient({ fetch }).getMediaByMalIds([1, 2])).toEqual([finished]);
     const { query, variables } = sentBody(fetch);
     expect(variables).toMatchObject({ idMal_in: [1, 2] });
-    expect(query).not.toContain("isAdult");
+    expect(query).not.toContain("isAdult:");
   });
 
   it("getCatalogPage filters by release year", async () => {
@@ -224,7 +224,7 @@ describe("user lists, MAL ids and catalog pages", () => {
     });
     const { query, variables } = sentBody(fetch);
     expect(variables).toEqual({ startDateGreater: 20221231, startDateLesser: 20240000, page: 3 });
-    expect(query).not.toContain("isAdult");
+    expect(query).not.toContain("isAdult:");
   });
 
   it("a 429 left after maxRetries throws AniListRateLimitedError with the wait", async () => {
