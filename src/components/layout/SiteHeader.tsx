@@ -7,22 +7,12 @@ import { getUserId } from "@/server/auth/session";
 import { getProfileByUserId } from "@/server/profiles/service";
 import { AccountMenu } from "./AccountMenu";
 import { BottomTabs, NavLinks } from "./NavLinks";
+import { SignInLinks } from "./SignInLinks";
 
 /** Read on the server, apart, so that the rest of the page need not wait for it. */
 async function Account() {
   const userId = await getUserId();
-  if (!userId) {
-    return (
-      <>
-        <Link href="/sign-in" className="tab">
-          Sign in
-        </Link>
-        <Link href="/sign-up" className="btn btn-primary btn-sm">
-          Sign up
-        </Link>
-      </>
-    );
-  }
+  if (!userId) return <SignInLinks />;
   const profile = await getProfileByUserId(getDb(), userId);
   return <AccountMenu username={profile?.username ?? null} />;
 }

@@ -17,8 +17,9 @@ import { withNext } from "@/lib/next-path";
 import { formatLabel, isSeason, seasonLabel } from "@/lib/season";
 import { getAniListClient } from "@/server/anilist/client";
 import { getUserId } from "@/server/auth/session";
-import { getSimilarShows, nextEpisode } from "@/server/catalog/browse";
+import { getUnstarted, nextEpisode } from "@/server/catalog/browse";
 import { getAnime, getAnimeWithGenresStudios } from "@/server/catalog/service";
+import { getSimilarIds } from "@/server/catalog/similar";
 import { formatScore } from "@/server/list/score";
 import { getAnimeUserStats, getEntriesFor } from "@/server/list/service";
 import { getFollowedEntries } from "@/server/social/friends";
@@ -102,8 +103,8 @@ async function Friends({
   );
 }
 
-async function Similar({ animeId, userId }: { animeId: number; userId?: string }) {
-  const shows = await getSimilarShows(getDb(), animeId, { userId });
+async function Similar({ animeId, userId }: { animeId: number; userId: string | null }) {
+  const shows = await getUnstarted(getDb(), await getSimilarIds(animeId), { userId });
   if (!shows.length) return null;
   return (
     <section aria-label="More like this" className="flex flex-col gap-4 pt-6 sm:col-span-2">
@@ -245,7 +246,7 @@ async function AnimeDetails({ params }: { params: Params }) {
       </div>
       {!anime.isAdult && (
         <Suspense fallback={null}>
-          <Similar animeId={anime.id} userId={userId ?? undefined} />
+          <Similar animeId={anime.id} userId={userId} />
         </Suspense>
       )}
     </article>

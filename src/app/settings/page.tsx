@@ -7,6 +7,7 @@ import { DeleteAccount, PasswordForm, UsernameForm } from "@/components/settings
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
 import { account } from "@/db/schema";
+import { withNext } from "@/lib/next-path";
 import { getUserId } from "@/server/auth/session";
 import { getProfileByUserId } from "@/server/profiles/service";
 
@@ -23,7 +24,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 async function Settings() {
   const userId = await getUserId();
-  if (!userId) redirect("/sign-in");
+  if (!userId) redirect(withNext("/sign-in", "/settings"));
   const db = getDb();
   const [profile, passwords] = await Promise.all([
     getProfileByUserId(db, userId),
@@ -32,7 +33,7 @@ async function Settings() {
       .from(account)
       .where(and(eq(account.userId, userId), eq(account.providerId, "credential"))),
   ]);
-  if (!profile) redirect("/onboarding");
+  if (!profile) redirect(withNext("/onboarding", "/settings"));
   const hasPassword = passwords.length > 0;
 
   return (

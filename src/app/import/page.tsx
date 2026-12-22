@@ -5,6 +5,7 @@ import { ImportForm } from "@/components/import/ImportForm";
 import { ImportStatus } from "@/components/import/ImportStatus";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import { withNext } from "@/lib/next-path";
 import { getUserId } from "@/server/auth/session";
 import { getLatestImport } from "@/server/import/jobs";
 import { getMalClient } from "@/server/mal/client";
@@ -14,9 +15,9 @@ export const metadata: Metadata = { title: "Import your list" };
 
 async function ImportContent() {
   const userId = await getUserId();
-  if (!userId) redirect("/sign-in");
+  if (!userId) redirect(withNext("/sign-in", "/import"));
   const db = getDb();
-  if (!(await getProfileByUserId(db, userId))) redirect("/onboarding");
+  if (!(await getProfileByUserId(db, userId))) redirect(withNext("/onboarding", "/import"));
   const job = await getLatestImport(db, userId);
   const busy = job?.status === "pending" || job?.status === "running";
   return (

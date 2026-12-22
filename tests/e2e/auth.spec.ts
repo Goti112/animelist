@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openAccountMenu } from "./sign-up";
+import { openAccountMenu, signUp } from "./sign-up";
 
 test("sign up, pick a username, see the list, sign out", async ({ page, context }) => {
   const id = Date.now();
@@ -56,7 +56,7 @@ test("signing up from a show comes back to it", async ({ page }) => {
   await page.getByRole("region", { name: "Your list" }).getByRole("button").click();
   await expect(page.getByRole("button", { name: "+1" })).toBeVisible();
   await page.route("**/anime/**", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await new Promise((resolve) => setTimeout(resolve, 5000));
     await route.continue().catch(() => {});
   });
   await page.getByRole("button", { name: "+1" }).click();
@@ -64,4 +64,21 @@ test("signing up from a show comes back to it", async ({ page }) => {
   await page.close({ runBeforeUnload: true });
   expect((await dialog).type()).toBe("beforeunload");
   await (await dialog).accept();
+});
+
+test("signing in from the header, or with an ended session, comes back", async ({ page, context }) => {
+  await signUp(page);
+  await page.goto("/genre/fantasy");
+  // The cookie stays; the server no longer knows it.
+  const cookies = await context.cookies();
+  await context.clearCookies();
+  await page.reload();
+  const banner = page.getByRole("banner");
+  await expect(banner.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/sign-in?next=%2Fgenre%2Ffantasy",
+  );
+  await context.addCookies(cookies.map((cookie) => ({ ...cookie, value: "gone" })));
+  await page.goto("/list?status=paused");
+  await expect(page).toHaveURL("/sign-in?next=%2Flist%3Fstatus%3Dpaused");
 });
