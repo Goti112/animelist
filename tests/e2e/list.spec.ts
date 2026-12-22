@@ -267,3 +267,23 @@ test("a show added in passing and then removed can be added again on going back"
   await page.goBack();
   await expect(found.getByRole("button", { name: "Add to list" })).toBeVisible();
 });
+
+test.describe("on a Mac", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+  });
+
+  // There, arrows open the menu, and only the final choice is reported.
+  test("a choice reached with the arrows is saved at once", async ({ page }) => {
+    await signUp(page);
+    await openFromSearch(page, "frieren", /Frieren/);
+    await saved(page, () =>
+      page.getByRole("button", { name: "Add to list", exact: true }).click(),
+    );
+    const status = page.getByLabel("Status");
+    await status.focus();
+    await saved(page, () => page.keyboard.press("ArrowDown"));
+    await expect(status).toBeFocused();
+  });
+});

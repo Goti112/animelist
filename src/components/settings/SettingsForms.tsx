@@ -78,7 +78,7 @@ export function PasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full flex-col items-start gap-3">
+    <form method="post" onSubmit={onSubmit} className="flex w-full flex-col items-start gap-3">
       <label className={`${LABEL} w-full`}>
         Current password
         <input name="current" type="password" required autoComplete="current-password" className="field font-normal" />
@@ -131,7 +131,7 @@ export function DeleteAccount({ username, hasPassword }: { username: string; has
   return (
     <details className="w-full">
       <summary className="btn w-fit list-none text-danger">Delete my account</summary>
-      <form onSubmit={onSubmit} className="mt-4 flex flex-col items-start gap-3">
+      <form method="post" onSubmit={onSubmit} className="mt-4 flex flex-col items-start gap-3">
         <p className="max-w-prose">
           Your list, scores, favourites and followers go for good. There is no way back.
         </p>

@@ -13,12 +13,16 @@ export const test = base.extend<{ newVisitor: () => Promise<Page> }>({
   },
 });
 
+/** Better Auth limits tries per IP; this makes each test act as its own visitor. */
+export async function asOwnVisitor(page: Page) {
+  const ip = Array.from({ length: 4 }, () => Math.floor(Math.random() * 254) + 1).join(".");
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
+}
+
 /** Creates a new account and ends on its empty list; returns its email. */
 export async function signUp(page: Page) {
   const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  // Better Auth allows 3 sign-ups per IP every 10 seconds; each test acts as its own visitor.
-  const ip = Array.from({ length: 4 }, () => Math.floor(Math.random() * 254) + 1).join(".");
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
+  await asOwnVisitor(page);
   const email = `list${id}@test.dev`;
   await page.goto("/sign-up");
   await page.getByLabel("Email").fill(email);
