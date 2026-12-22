@@ -3,7 +3,6 @@
 import { useCallback, useId, useState } from "react";
 
 /**
- * Give it `value` as its key too, so that a new one replaces whatever was typed.
  * Saves on leaving the field: a date being typed passes through others on its way.
  */
 export function DateField({
@@ -23,8 +22,9 @@ export function DateField({
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
 
-  // A date left before the scripts loaded was never saved: don't show it as if it was.
-  // One still being typed stays, as leaving the field will save it.
+  // Runs on load and with every new `value`, which replaces what the field had: a date left
+  // before the scripts loaded was never saved, and must not look as if it was. One still being
+  // typed stays, as leaving the field will save it.
   const reset = useCallback(
     (input: HTMLInputElement) => {
       if (input !== document.activeElement) input.value = value ?? "";

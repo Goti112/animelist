@@ -364,3 +364,29 @@ test("signed out in another tab, saving says so and the picker leads to signing 
   await page.getByRole("button", { name: "Pick one for me" }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Flist%3Fstatus%3Dplanning");
 });
+
+test("a date being typed survives the answer to an earlier change", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "frieren", /Frieren/);
+  await saved(page, () =>
+    page.getByRole("button", { name: "Add to list", exact: true }).click(),
+  );
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/anime/*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const finished = page.getByLabel("Finished");
+  // Completing it puts today there.
+  const completed = page.waitForResponse((r) => r.request().method() === "POST");
+  await page.getByLabel("Status").selectOption("completed");
+  await finished.fill("2026-02-01");
+  answer();
+  await (await completed).finished();
+  await page.waitForTimeout(1000);
+  await expect(finished).toHaveValue("2026-02-01");
+  await saved(page, () => finished.blur());
+  await page.reload();
+  await expect(finished).toHaveValue("2026-02-01");
+});
