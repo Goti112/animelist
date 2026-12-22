@@ -3,6 +3,7 @@ import page2 from "../../../tests/import/fixtures/mal-animelist-page2.json" with
 import {
   type MalClient,
   MalListPrivateError,
+  MalRejectedError,
   MalUnavailableError,
   MalUserNotFoundError,
 } from "./client";
@@ -12,6 +13,7 @@ export function createFixtureMalClient(): MalClient {
   return {
     async getUserList(username) {
       if (username === "private_user") throw new MalListPrivateError();
+      if (username === "rejected_user") throw new MalRejectedError("fixture rejection");
       if (username === "unavailable_user") throw new MalUnavailableError("fixture outage", { retryAfterMs: 1 });
       if (username !== "fixture_user") throw new MalUserNotFoundError();
       return [...page1.data, ...page2.data];

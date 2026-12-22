@@ -3,6 +3,7 @@ import {
   createHttpMalClient,
   getMalClient,
   MalListPrivateError,
+  MalRejectedError,
   MalUnavailableError,
   MalUserNotFoundError,
 } from "@/server/mal/client";
@@ -52,6 +53,7 @@ describe("createHttpMalClient", () => {
   });
 
   it.each([
+    [400, MalRejectedError],
     [404, MalUserNotFoundError],
     [401, MalListPrivateError],
     [403, MalListPrivateError],
@@ -111,6 +113,18 @@ describe("getMalClient", () => {
     expect(getMalClient()).toBeNull();
     vi.stubEnv("MAL_CLIENT_ID", "test-id");
     expect(getMalClient()).not.toBeNull();
+  });
+
+  it("forgives the blanks around a pasted client id", async () => {
+    vi.stubEnv("MAL_MOCK", "");
+    vi.stubEnv("MAL_CLIENT_ID", " test-id\n");
+    const fetch = fakeFetch(() => json(page2));
+    vi.stubGlobal("fetch", fetch);
+    await getMalClient()!.getUserList("someone");
+    vi.unstubAllGlobals();
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ "X-MAL-CLIENT-ID": "test-id" });
+    vi.stubEnv("MAL_CLIENT_ID", " ");
+    expect(getMalClient()).toBeNull();
   });
 
   it("serves fixtures with MAL_MOCK=1", async () => {

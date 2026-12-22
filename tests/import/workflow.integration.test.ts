@@ -145,6 +145,7 @@ describe.skipIf(!serverUrl)("importWorkflow", () => {
     ["mal", "nobody", "user_not_found"],
     ["mal", "private_user", "list_private"],
     ["mal", "unavailable_user", "source_unavailable"],
+    ["mal", "rejected_user", "source_rejected"],
   ] as const)("%s user %s ends the job with %s", async (source, externalUsername, errorCode) => {
     expect(await runImport({ source, externalUsername })).toMatchObject({
       status: "error",
