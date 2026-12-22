@@ -317,3 +317,20 @@ test("a choice made before the scripts load does not stay as if it were saved", 
   await page.reload();
   await expect(page.getByLabel("Finished")).toHaveValue("2020-03-04");
 });
+
+test("someone who cannot choose gets one of the shows they plan to watch", async ({ page }) => {
+  await signUp(page);
+  const titles = [/Frieren/, /ONE PIECE/];
+  for (const [i, query] of ["frieren", "one piece"].entries()) {
+    await openFromSearch(page, query, titles[i]);
+    await saved(page, () =>
+      page.getByRole("button", { name: "Add to list", exact: true }).click(),
+    );
+  }
+  await page.goto("/list?status=planning");
+  await page.getByRole("button", { name: "Pick one for me" }).click();
+  await expect(page).toHaveURL(/\/anime\/\d+$/);
+  await expect(
+    page.locator("main:visible").getByRole("heading", { level: 1, name: /Frieren|ONE PIECE/ }),
+  ).toBeVisible();
+});

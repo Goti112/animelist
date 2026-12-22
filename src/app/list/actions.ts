@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type ListEntry, listStatus, type ListStatus } from "@/db/schema";
 import { SCORE_CATEGORIES, type ScoreCategory } from "@/lib/scores";
-import { requireUserId, UnauthorizedError } from "@/server/auth/session";
+import { getUserId, requireUserId, UnauthorizedError } from "@/server/auth/session";
 import { InvalidScoreError } from "@/server/list/score";
 import {
   addToList,
@@ -13,6 +14,7 @@ import {
   incrementProgress,
   InvalidDateError,
   InvalidProgressError,
+  pickPlanned,
   removeFromList,
   setCategoryScores,
   setDates,
@@ -124,4 +126,12 @@ export async function removeAction(animeId: number): Promise<ActionResult> {
     return {} as ListEntry;
   });
   return result.ok ? { ok: true, entry: null } : result;
+}
+
+/** Opens one of the shows they plan to watch, for when choosing is the hard part. */
+export async function pickPlannedAction(): Promise<void> {
+  const userId = await getUserId();
+  if (!userId) redirect("/sign-in?next=%2Flist%3Fstatus%3Dplanning");
+  const anilistId = await pickPlanned(getDb(), userId);
+  redirect(anilistId ? `/anime/${anilistId}` : "/list?status=planning");
 }
