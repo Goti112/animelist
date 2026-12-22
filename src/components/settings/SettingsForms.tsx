@@ -4,6 +4,7 @@ import { type FormEvent, useActionState, useState } from "react";
 import { renameAction } from "@/app/settings/actions";
 import { authClient } from "@/lib/auth-client";
 import { authProblem } from "@/lib/auth-problem";
+import { usePending } from "@/components/ui/usePending";
 import { useReady } from "@/components/ui/useReady";
 
 type Message = { ok: boolean; message: string } | null;
@@ -103,7 +104,7 @@ export function PasswordForm() {
 export function DeleteAccount({ username, hasPassword }: { username: string; hasPassword: boolean }) {
   const ready = useReady();
   const [state, setState] = useState<Message>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = usePending();
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
