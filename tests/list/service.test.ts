@@ -371,6 +371,16 @@ describe("getListPage", () => {
     return { ...page, titles: page.entries.map((e) => e.anime.titleRomaji) };
   };
 
+  it("without a section opens the first with something", async () => {
+    expect((await open({ status: null })).status).toBe("watching");
+    await show("Dropped", 1, { status: "dropped" });
+    await show("Planned", 2, { status: "planning" });
+    expect(await open({ status: null })).toMatchObject({ status: "planning", titles: ["Planned"] });
+    await show("Now", 3, { status: "watching" });
+    expect(await open({ status: null })).toMatchObject({ status: "watching", titles: ["Now"] });
+    expect(await open({ status: "paused" })).toMatchObject({ status: "paused", titles: [] });
+  });
+
   it("sorts by last update, title or score", async () => {
     await show("Bleach", 1, { scoreX10: 70 });
     await show("Zeta", 2, { scoreX10: 90 }, "apple");

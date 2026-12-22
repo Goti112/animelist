@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./sign-up";
+import { signUp, usernameOf } from "./sign-up";
 
 test("home says what it is for and links to search", async ({ page }) => {
   await page.goto("/");
@@ -15,8 +15,13 @@ test("home of someone signed in keeps what they are watching", async ({ page }) 
   const show = page.getByRole("listitem").filter({ hasText: "Frieren" }).first();
   await show.getByRole("button", { name: "Add to list" }).click();
   await expect(show.getByText("On your list")).toBeVisible();
-  await show.getByRole("link").first().click();
-  await page.getByRole("button", { name: "+1" }).click();
+  // What they only plan to watch is where they expect it, not behind an empty section.
+  await page.goto("/list");
+  await expect(page.locator("main:visible").getByRole("link", { name: /Frieren/ }).first()).toBeVisible();
+  await page.goto("/");
+  const waiting = page.locator("main:visible").getByRole("region", { name: "Keep watching" });
+  await expect(waiting).toContainText("Frieren");
+  await waiting.getByRole("button", { name: "+1" }).click();
   await expect(page.getByLabel("Status")).toHaveValue("watching");
   await page.getByRole("link", { name: "Animelist" }).click();
   await expect(page.getByRole("region", { name: "Keep watching" })).toContainText("Frieren");
@@ -44,4 +49,11 @@ test("the site can be installed as an app", async ({ page }) => {
   }
   const session = await page.context().newCDPSession(page);
   expect((await session.send("Page.getInstallabilityErrors")).installabilityErrors).toEqual([]);
+});
+
+test("a new profile says how to begin, not a page of zeros", async ({ page }) => {
+  const username = usernameOf(await signUp(page));
+  await page.goto(`/u/${username}`);
+  await expect(page.getByRole("link", { name: "Import your list" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Stats" })).toHaveCount(0);
 });

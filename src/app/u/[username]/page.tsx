@@ -163,6 +163,7 @@ async function Profile({ params, searchParams }: Props) {
     );
   }
   const { isOwner, isPublic, followers, following } = profile;
+  const isEmpty = Object.values(profile.stats.byStatus).every((n) => n === 0);
   return (
     <SaveProvider>
       <div className="flex flex-col gap-12">
@@ -200,17 +201,37 @@ async function Profile({ params, searchParams }: Props) {
             </p>
           )}
         </header>
-        <Favourites favorites={profile.favorites} isOwner={isOwner} />
-        <Stats stats={profile.stats} />
-        {profile.latestYear && (
-          <Link
-            href={`/u/${profile.username}/year/${profile.latestYear}`}
-            className="btn -mt-4 w-fit"
-          >
-            {isOwner ? "Your" : `${profile.username}'s`} {profile.latestYear} in review
-          </Link>
+        {isEmpty ? (
+          <Empty title={isOwner ? "Your profile fills up with your list" : "Nothing here yet"}>
+            {isOwner && (
+              <>
+                <p>Your favourites, your hours and how you score will show here.</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link href="/import" className="btn btn-primary">
+                    Import your list
+                  </Link>
+                  <Link href="/search" className="btn">
+                    Search anime
+                  </Link>
+                </div>
+              </>
+            )}
+          </Empty>
+        ) : (
+          <>
+            <Favourites favorites={profile.favorites} isOwner={isOwner} />
+            <Stats stats={profile.stats} />
+            {profile.latestYear && (
+              <Link
+                href={`/u/${profile.username}/year/${profile.latestYear}`}
+                className="btn -mt-4 w-fit"
+              >
+                {isOwner ? "Your" : `${profile.username}'s`} {profile.latestYear} in review
+              </Link>
+            )}
+            <ShowList profile={profile} />
+          </>
         )}
-        <ShowList profile={profile} />
       </div>
     </SaveProvider>
   );
