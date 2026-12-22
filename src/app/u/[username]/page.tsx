@@ -1,158 +1,141 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { Cover, displayTitle } from "@/components/anime/Cover";
+import { cache, Suspense } from "react";
+import { Cover, CoverFill, displayTitle } from "@/components/anime/Cover";
+import { StatusTabs } from "@/components/list/StatusTabs";
 import { FavoritesButton, SaveProvider, VisibilityToggle } from "@/components/profile/SaveButton";
+import { Stats } from "@/components/profile/Stats";
+import { FollowButton } from "@/components/social/FollowButton";
+import { Empty } from "@/components/ui/Empty";
+import { Icon } from "@/components/ui/Icon";
+import { Pager } from "@/components/ui/Pager";
+import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import type { ListStatus } from "@/db/schema";
 import { MAX_FAVORITES } from "@/lib/favorites";
-import { isListStatus, LIST_STATUSES, STATUS_LABELS } from "@/lib/list-status";
+import { isListStatus, STATUS_LABELS } from "@/lib/list-status";
 import { getUserId } from "@/server/auth/session";
 import { formatScore } from "@/server/list/score";
-import { getProfilePage, type ProfileEntry, type ProfilePage } from "@/server/profiles/page";
-import type { ProfileStats } from "@/server/profiles/stats";
-
-// Plain on purpose: it shows everything the profile has, and waits for its design.
+import { getProfilePage, type ProfilePage } from "@/server/profiles/page";
+import { getProfileByUsername } from "@/server/profiles/service";
 
 type Props = PageProps<"/u/[username]">;
 type Visible = Extract<ProfilePage, { kind: "visible" }>;
 
-function StatsSection({ stats }: { stats: ProfileStats }) {
-  const top = (items: { name: string; count: number }[]) =>
-    items.map((item) => `${item.name} (${item.count})`).join(", ") || "–";
-  const rows = [
-    ...LIST_STATUSES.map((status) => [STATUS_LABELS[status], stats.byStatus[status]]),
-    ["Episodes", stats.episodes],
-    ["Hours", Math.round(stats.minutes / 60)],
-    ["Average score", stats.averageX10 === null ? "No scores yet" : formatScore(stats.averageX10)],
-    [
-      "Scores",
-      stats.scores
-        .filter((step) => step.count)
-        .map((step) => `${formatScore(step.scoreX10)}: ${step.count}`)
-        .join(", ") || "–",
-    ],
-    ["Top genres", top(stats.genres)],
-    ["Top studios", top(stats.studios)],
-  ];
-  return (
-    <section aria-label="Stats">
-      <h2 className="text-lg font-semibold">Stats</h2>
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        {rows.map(([name, value]) => (
-          <div key={name} className="contents">
-            <dt className="text-zinc-500">{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+const findProfile = cache((username: string) => getProfileByUsername(getDb(), username));
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const profile = await findProfile((await params).username);
+  if (!profile) return {};
+  if (!profile.isPublic) return { title: profile.username, robots: { index: false } };
+  return {
+    title: `${profile.username}'s anime list`,
+    description: `Favourites, stats and everything ${profile.username} has watched.`,
+  };
 }
 
-function ShowLink({ entry }: { entry: ProfileEntry }) {
-  return (
-    <Link href={`/anime/${entry.anilistId}`} className="truncate font-medium hover:underline">
-      {displayTitle(entry)}
-    </Link>
-  );
-}
-
-function FavoritesSection({ favorites, isOwner }: Pick<Visible, "favorites" | "isOwner">) {
+function Favourites({ favorites, isOwner }: Pick<Visible, "favorites" | "isOwner">) {
+  if (!favorites.length && !isOwner) return null;
   const ids = favorites.map((entry) => entry.animeId);
   const movedUp = (i: number) => [...ids.slice(0, i - 1), ids[i], ids[i - 1], ...ids.slice(i + 1)];
   return (
-    <section aria-label="Favourites">
-      <h2 className="text-lg font-semibold">Favourites</h2>
+    <section aria-label="Favourites" className="flex flex-col gap-4">
+      <h2 className="section-title">Favourites</h2>
       {favorites.length ? (
-        <ol>
+        <ol className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-5 lg:grid-cols-10 lg:gap-x-2">
           {favorites.map((entry, i) => (
-            <li key={entry.animeId} className="flex items-center gap-3 py-2">
-              <Cover url={entry.coverUrl} width={40} />
-              <ShowLink entry={entry} />
-              {isOwner && i > 0 && (
-                <FavoritesButton animeIds={movedUp(i)} label={`Move ${displayTitle(entry)} up`}>
-                  ↑
-                </FavoritesButton>
-              )}
+            <li key={entry.animeId} className="flex min-w-0 flex-col gap-1.5">
+              <Link href={`/anime/${entry.anilistId}`} className="group flex flex-col gap-1.5">
+                <CoverFill url={entry.coverUrl} eager />
+                <span className="line-clamp-2 text-sm leading-snug font-semibold group-hover:underline">
+                  {displayTitle(entry)}
+                </span>
+              </Link>
               {isOwner && (
-                <FavoritesButton
-                  animeIds={ids.filter((id) => id !== entry.animeId)}
-                  label={`Remove ${displayTitle(entry)} from favourites`}
-                >
-                  Remove
-                </FavoritesButton>
+                <span className="flex gap-1">
+                  {i > 0 && (
+                    <FavoritesButton
+                      animeIds={movedUp(i)}
+                      label={`Move ${displayTitle(entry)} up`}
+                      className="px-1.5 -rotate-90"
+                    >
+                      <Icon name="up" size={16} />
+                    </FavoritesButton>
+                  )}
+                  <FavoritesButton
+                    animeIds={ids.filter((id) => id !== entry.animeId)}
+                    label={`Remove ${displayTitle(entry)} from favourites`}
+                    className="px-1.5"
+                  >
+                    <Icon name="close" size={16} />
+                  </FavoritesButton>
+                </span>
               )}
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-zinc-500">None yet.</p>
+        <p className="text-muted">
+          Pick up to {MAX_FAVORITES} with the star next to each show on your list below.
+        </p>
       )}
     </section>
   );
 }
 
-function ListSection({ profile }: { profile: Visible }) {
+function ShowList({ profile }: { profile: Visible }) {
   const { list, stats, isOwner } = profile;
   const favoriteIds = profile.favorites.map((entry) => entry.animeId);
   const canAdd = isOwner && favoriteIds.length < MAX_FAVORITES;
-  const href = (status: string | null, page = 1) => {
+  const href = (status: ListStatus | null, page = 1) => {
     const query = new URLSearchParams();
     if (status) query.set("status", status);
     if (page > 1) query.set("page", String(page));
     return `/u/${profile.username}${query.size ? `?${query}` : ""}`;
   };
   return (
-    <section aria-label="List">
-      <h2 className="text-lg font-semibold">List</h2>
-      <nav aria-label="List sections" className="flex flex-wrap gap-4 py-2 text-sm">
-        <Link href={href(null)} aria-current={list.status === null ? "page" : undefined}>
-          All
-        </Link>
-        {LIST_STATUSES.map((status) => (
-          <Link
-            key={status}
-            href={href(status)}
-            aria-current={list.status === status ? "page" : undefined}
-            className="aria-[current=page]:underline"
-          >
-            {STATUS_LABELS[status]} {stats.byStatus[status]}
-          </Link>
-        ))}
-      </nav>
+    <section aria-label="List" className="flex flex-col gap-4">
+      <h2 className="section-title">List</h2>
+      <StatusTabs current={list.status} counts={stats.byStatus} href={href} all />
       {list.entries.length ? (
-        <ul className="divide-y">
+        <ul className="divide-y border-t">
           {list.entries.map((entry) => (
             <li key={entry.animeId} className="flex items-center gap-3 py-2">
               <Cover url={entry.coverUrl} width={40} />
-              <ShowLink entry={entry} />
-              <span className="ml-auto shrink-0 text-sm text-zinc-500">
-                {STATUS_LABELS[entry.status]} · {entry.progress} / {entry.episodes ?? "?"} ·{" "}
-                {formatScore(entry.scoreX10)}
-              </span>
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={`/anime/${entry.anilistId}`}
+                  className="line-clamp-2 leading-snug font-semibold hover:underline"
+                >
+                  {displayTitle(entry)}
+                </Link>
+                <p className="text-sm tabular-nums text-muted">
+                  {list.status === null && `${STATUS_LABELS[entry.status]} · `}
+                  {entry.progress} / {entry.episodes ?? "?"}
+                </p>
+              </div>
               {canAdd && !favoriteIds.includes(entry.animeId) && (
                 <FavoritesButton
                   animeIds={[...favoriteIds, entry.animeId]}
                   label={`Add ${displayTitle(entry)} to favourites`}
+                  className="px-1.5"
                 >
-                  ☆
+                  <Icon name="star" size={18} />
                 </FavoritesButton>
               )}
+              <span
+                className={`w-10 text-right text-lg tabular-nums ${entry.scoreX10 === null ? "text-muted" : "font-bold"}`}
+              >
+                {formatScore(entry.scoreX10)}
+              </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-zinc-500">Nothing here yet.</p>
+        <Empty title="Nothing here yet" />
       )}
-      {list.pageCount > 1 && (
-        <nav aria-label="Pages" className="flex gap-4 py-3 text-sm">
-          {list.page > 1 && <Link href={href(list.status, list.page - 1)}>Previous</Link>}
-          <span>
-            Page {list.page} of {list.pageCount}
-          </span>
-          {list.page < list.pageCount && <Link href={href(list.status, list.page + 1)}>Next</Link>}
-        </nav>
-      )}
+      <Pager page={list.page} pageCount={list.pageCount} href={(page) => href(list.status, page)} />
     </section>
   );
 }
@@ -167,45 +150,64 @@ async function Profile({ params, searchParams }: Props) {
   });
   if (!profile) notFound();
 
-  const name = <h1 className="text-2xl font-semibold">@{profile.username}</h1>;
+  const name = <h1 className="page-title break-all">@{profile.username}</h1>;
   if (profile.kind === "private") {
     return (
-      <>
+      <div className="flex flex-col gap-8">
         {name}
-        <p className="mt-4 text-zinc-500">This profile is private.</p>
-      </>
+        <Empty title="This profile is private">
+          <p>Only {profile.username} can see their list.</p>
+        </Empty>
+      </div>
     );
   }
+  const { isOwner, isPublic, followers, following } = profile;
   return (
-    <div className="flex flex-col gap-8">
-      <SaveProvider>
-        <header className="flex flex-wrap items-center gap-3">
+    <SaveProvider>
+      <div className="flex flex-col gap-12">
+        <header className="flex flex-col gap-3">
           {name}
-          {profile.isOwner && (
-            <>
-              <VisibilityToggle isPublic={profile.isPublic} />
-              <p className="w-full text-sm text-zinc-500">
-                {profile.isPublic
-                  ? "Anyone with the link can see this profile."
-                  : "Only you can see this profile."}
-                {profile.hasAdult &&
-                  " Visitors never see the adult shows on your list, nor do their numbers count them."}
-              </p>
-            </>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="tabular-nums text-muted">
+              {followers} {followers === 1 ? "follower" : "followers"} · {following} following
+            </p>
+            {isOwner ? (
+              <VisibilityToggle isPublic={isPublic} />
+            ) : viewerId ? (
+              <>
+                <FollowButton username={profile.username} isFollowed={profile.isFollowed} />
+                <Link href={`/u/${profile.username}/compare`} className="btn btn-sm">
+                  Compare tastes
+                </Link>
+              </>
+            ) : (
+              <Link href="/sign-up" className="text-link text-sm">
+                Sign up to follow and compare tastes
+              </Link>
+            )}
+          </div>
+          {isOwner && (
+            <p className="max-w-prose text-sm text-muted">
+              {isPublic
+                ? "Anyone with the link can see this profile."
+                : "Only you can see this profile."}
+              {profile.hasAdult &&
+                " Visitors never see the adult shows on your list, nor do their numbers count them."}
+            </p>
           )}
         </header>
-        <FavoritesSection favorites={profile.favorites} isOwner={profile.isOwner} />
-        <StatsSection stats={profile.stats} />
-        <ListSection profile={profile} />
-      </SaveProvider>
-    </div>
+        <Favourites favorites={profile.favorites} isOwner={isOwner} />
+        <Stats stats={profile.stats} />
+        <ShowList profile={profile} />
+      </div>
+    </SaveProvider>
   );
 }
 
 export default function UserPage(props: Props) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+    <main className="page">
+      <Suspense fallback={<RowsSkeleton />}>
         <Profile {...props} />
       </Suspense>
     </main>
