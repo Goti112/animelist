@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Cover, displayTitle } from "@/components/anime/Cover";
-import { FavoritesButton, VisibilityToggle } from "@/components/profile/SaveButton";
+import { FavoritesButton, SaveProvider, VisibilityToggle } from "@/components/profile/SaveButton";
 import { getDb } from "@/db/client";
 import { MAX_FAVORITES } from "@/lib/favorites";
 import { isListStatus, LIST_STATUSES, STATUS_LABELS } from "@/lib/list-status";
@@ -178,24 +178,26 @@ async function Profile({ params, searchParams }: Props) {
   }
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-center gap-3">
-        {name}
-        {profile.isOwner && (
-          <>
-            <VisibilityToggle isPublic={profile.isPublic} />
-            <p className="w-full text-sm text-zinc-500">
-              {profile.isPublic
-                ? "Anyone with the link can see this profile."
-                : "Only you can see this profile."}
-              {profile.hasAdult &&
-                " Visitors never see the adult shows on your list, nor do their numbers count them."}
-            </p>
-          </>
-        )}
-      </header>
-      <FavoritesSection favorites={profile.favorites} isOwner={profile.isOwner} />
-      <StatsSection stats={profile.stats} />
-      <ListSection profile={profile} />
+      <SaveProvider>
+        <header className="flex flex-wrap items-center gap-3">
+          {name}
+          {profile.isOwner && (
+            <>
+              <VisibilityToggle isPublic={profile.isPublic} />
+              <p className="w-full text-sm text-zinc-500">
+                {profile.isPublic
+                  ? "Anyone with the link can see this profile."
+                  : "Only you can see this profile."}
+                {profile.hasAdult &&
+                  " Visitors never see the adult shows on your list, nor do their numbers count them."}
+              </p>
+            </>
+          )}
+        </header>
+        <FavoritesSection favorites={profile.favorites} isOwner={profile.isOwner} />
+        <StatsSection stats={profile.stats} />
+        <ListSection profile={profile} />
+      </SaveProvider>
     </div>
   );
 }

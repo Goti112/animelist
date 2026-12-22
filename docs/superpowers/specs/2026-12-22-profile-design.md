@@ -31,6 +31,7 @@ Un perfil que apetezca compartir es una de las razones para cambiarse a la app. 
 - Estas reglas se aplican en el servidor, en un único sitio. Los datos ocultos nunca llegan al navegador.
 - El perfil nunca expone el email ni el identificador interno del usuario.
 - El nombre se busca sin distinguir mayúsculas.
+- Un usuario inexistente muestra la página de "no encontrado", pero con código HTTP 200, como ya hacen las fichas de anime: la página empieza a enviarse antes de consultar la base.
 
 ## Favoritos
 
