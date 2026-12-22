@@ -30,6 +30,7 @@ export async function getProfileByUserId(db: Db, userId: string) {
 }
 
 export async function getProfileByUsername(db: Db, username: string) {
+  if (username.includes("\0")) return null;
   const [row] = await db
     .select()
     .from(profiles)

@@ -5,13 +5,14 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FeedItems } from "@/components/social/FeedItems";
 import { FollowButton } from "@/components/social/FollowButton";
+import { RemoveFollowerButton } from "@/components/social/RemoveFollowerButton";
 import { Empty } from "@/components/ui/Empty";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
 import { getUserId } from "@/server/auth/session";
 import { getProfileByUserId } from "@/server/profiles/service";
 import { getFeed } from "@/server/social/feed";
-import { getFollowing, searchProfiles } from "@/server/social/follows";
+import { getFollowers, getFollowing, searchProfiles } from "@/server/social/follows";
 
 export const metadata: Metadata = { title: "Activity" };
 
@@ -27,9 +28,10 @@ async function Feed({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const query = typeof params.who === "string" ? params.who.trim() : "";
   const before = typeof params.before === "string" ? params.before : undefined;
-  const [feed, following, found] = await Promise.all([
+  const [feed, following, followers, found] = await Promise.all([
     getFeed(db, userId, { before }),
     getFollowing(db, userId),
+    getFollowers(db, userId),
     searchProfiles(db, query),
   ]);
   const followed = new Set(following.map((person) => person.username));
@@ -56,8 +58,8 @@ async function Feed({ searchParams }: { searchParams: SearchParams }) {
         )}
       </section>
 
-      <aside className="flex flex-col gap-8 max-md:order-first">
-        <section aria-label="Find people" className="flex flex-col gap-3">
+      <aside className="flex flex-col gap-8 max-md:contents">
+        <section aria-label="Find people" className="flex flex-col gap-3 max-md:order-first">
           <h2 className="section-title">Find people</h2>
           <Form action="/feed" className="flex gap-2">
             <input
@@ -95,6 +97,23 @@ async function Feed({ searchParams }: { searchParams: SearchParams }) {
               Following <span className="tabular-nums text-muted">{following.length}</span>
             </h2>
             <PeopleList people={following.map((person) => ({ ...person, isFollowed: true }))} />
+          </section>
+        )}
+        {followers.length > 0 && (
+          <section aria-label="Followers" className="flex flex-col gap-3">
+            <h2 className="section-title">
+              Followers <span className="tabular-nums text-muted">{followers.length}</span>
+            </h2>
+            <ul className="divide-y">
+              {followers.map(({ username }) => (
+                <li key={username} className="flex items-center justify-between gap-3 py-2">
+                  <Link href={`/u/${username}`} className="min-w-0 truncate font-semibold hover:underline">
+                    {username}
+                  </Link>
+                  <RemoveFollowerButton username={username} />
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </aside>

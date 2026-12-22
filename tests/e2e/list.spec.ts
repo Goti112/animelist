@@ -41,7 +41,7 @@ test("search, add, track and rate a show", async ({ page }) => {
 test("quick taps on +1 all count", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "one piece", /ONE PIECE/);
-  await page.getByRole("button", { name: "Add to list" }).click();
+  await saved(page, () => page.getByRole("button", { name: "Add to list" }).click());
   const plusOne = page.getByRole("button", { name: "+1" });
   // Taps are sent one after another, and a full page load drops those still waiting.
   let answered = 0;
@@ -92,6 +92,7 @@ test("jump to an episode, go back, and rate each part", async ({ page }) => {
     await page.keyboard.press("Enter");
   });
   await expect(page.getByLabel("Status")).toHaveValue("completed");
+  await expect(page.getByRole("button", { name: "28 / 28" })).toBeFocused();
   await page.getByRole("button", { name: "28 / 28" }).click();
   await saved(page, async () => {
     await page.getByLabel("Episodes watched").fill("12");
@@ -109,4 +110,22 @@ test("jump to an episode, go back, and rate each part", async ({ page }) => {
   await page.getByRole("button", { name: "Remove from my list" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add to list" })).toBeVisible();
+});
+
+test("the search box keeps what was typed and follows the address", async ({ page }) => {
+  await page.goto("/search", { waitUntil: "commit" });
+  const box = page.getByRole("searchbox", { name: "Search anime" });
+  await box.fill("frieren");
+  await page.waitForLoadState("networkidle");
+  await expect(box).toHaveValue("frieren");
+  await box.press("Enter");
+  await expect(page.getByRole("main").getByRole("listitem")).toContainText(["Frieren"]);
+
+  const header = page.getByRole("searchbox", { name: "Find an anime" });
+  await header.fill("one piece");
+  await header.press("Enter");
+  await expect(page.getByRole("main").getByRole("listitem")).toContainText(["ONE PIECE"]);
+  await expect(box).toHaveValue("one piece");
+  await page.goBack();
+  await expect(box).toHaveValue("frieren");
 });

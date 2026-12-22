@@ -32,6 +32,10 @@ test("find someone, follow them, see what they watch and compare", async ({ page
   await page.getByRole("link", { name: "Compare tastes" }).click();
   await expect(page.getByText(/you have 0/)).toBeVisible();
 
+  await friend.goto("/feed");
+  const followers = friend.getByRole("region", { name: "Followers" });
+  await expect(followers.getByRole("listitem")).toHaveCount(1);
+
   // Going private takes them out of the feed at once.
   await friend.goto("/settings");
   await friend.getByRole("button", { name: "Make private" }).click();
@@ -41,6 +45,13 @@ test("find someone, follow them, see what they watch and compare", async ({ page
   expect(await page.getByRole("main").textContent()).not.toContain("Frieren");
   await page.goto(`/u/${name}/compare`);
   await expect(page.getByText("This profile is private")).toBeVisible();
+
+  // And whoever already followed can be sent away.
+  await friend.goto("/feed");
+  await followers.getByRole("button", { name: /Remove/ }).click();
+  await expect(followers).toHaveCount(0);
+  await page.goto("/feed");
+  await expect(page.getByText("You don't follow anyone yet")).toBeVisible();
 });
 
 test("change the username and password, download the list, delete the account", async ({ page }) => {
@@ -50,6 +61,7 @@ test("change the username and password, download the list, delete the account", 
   await page.getByLabel("Username").fill("no spaces");
   await page.getByRole("button", { name: "Save username" }).click();
   await expect(page.getByText("Use only letters, numbers and underscores")).toBeVisible();
+  await expect(page.getByLabel("Username")).toHaveValue("no spaces");
   const renamed = `r${name.slice(1)}`;
   await page.getByLabel("Username").fill(renamed);
   await page.getByRole("button", { name: "Save username" }).click();

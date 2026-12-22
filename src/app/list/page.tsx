@@ -71,7 +71,7 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
       ) : (
         <div className="mt-6 flex flex-col gap-4">
           <StatusTabs current={status} counts={list.counts} href={href} />
-          <ListFilters key={`${status} ${sort} ${query}`} status={status} sort={sort} query={query} />
+          <ListFilters key={`${status} ${query}`} status={status} sort={sort} query={query} />
           {list.entries.length ? (
             <ul className="divide-y border-t">
               {list.entries.map((entry) => (

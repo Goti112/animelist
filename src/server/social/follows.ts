@@ -2,6 +2,7 @@ import { and, asc, count, eq, ilike, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { follows, profiles } from "@/db/schema";
 import { getProfileByUsername } from "@/server/profiles/service";
+import { withoutNulls } from "@/server/text";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_FOUND = 20;
@@ -23,6 +24,15 @@ export async function unfollow(db: Db, followerId: string, username: string): Pr
   await db
     .delete(follows)
     .where(and(eq(follows.followerId, followerId), eq(follows.followeeId, profile.userId)));
+}
+
+/** For whoever goes private: the people already following would keep seeing their name. */
+export async function removeFollower(db: Db, userId: string, username: string): Promise<void> {
+  const profile = await getProfileByUsername(db, username);
+  if (!profile) return;
+  await db
+    .delete(follows)
+    .where(and(eq(follows.followerId, profile.userId), eq(follows.followeeId, userId)));
 }
 
 export async function isFollowing(db: Db, followerId: string, userId: string): Promise<boolean> {
@@ -58,9 +68,18 @@ export async function getFollowing(db: Db, userId: string): Promise<Person[]> {
     .orderBy(asc(profiles.username));
 }
 
+export async function getFollowers(db: Db, userId: string): Promise<Person[]> {
+  return db
+    .select({ username: profiles.username, isPublic: profiles.isPublic })
+    .from(follows)
+    .innerJoin(profiles, eq(profiles.userId, follows.followerId))
+    .where(eq(follows.followeeId, userId))
+    .orderBy(asc(profiles.username));
+}
+
 /** Public profiles whose username contains `rawQuery`: exact match, then those starting so. */
 export async function searchProfiles(db: Db, rawQuery: string): Promise<{ username: string }[]> {
-  const query = rawQuery.trim().toLowerCase();
+  const query = withoutNulls(rawQuery).trim().toLowerCase();
   if (query.length < MIN_QUERY_LENGTH) return [];
   const escaped = query.replace(/[\\%_]/g, "\\$&");
   return db

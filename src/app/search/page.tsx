@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ShowCard } from "@/components/anime/ShowCard";
 import { AddToListButton, OnYourList } from "@/components/list/AddToListButton";
+import { SearchBox } from "@/components/search/SearchBox";
 import { Empty } from "@/components/ui/Empty";
 import { GridSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
@@ -14,22 +14,6 @@ import { searchCatalog } from "@/server/catalog/service";
 import { getEntriesFor } from "@/server/list/service";
 
 export const metadata: Metadata = { title: "Search anime" };
-
-function SearchBox({ query = "" }: { query?: string }) {
-  return (
-    <Form action="/search" className="flex max-w-xl gap-2">
-      <input
-        type="search"
-        name="q"
-        defaultValue={query}
-        placeholder="Title in English, romaji or Japanese"
-        aria-label="Search anime"
-        className="field min-w-0 flex-1"
-      />
-      <button className="btn btn-primary">Search</button>
-    </Form>
-  );
-}
 
 async function Results({ query }: { query: string }) {
   const db = getDb();
@@ -68,7 +52,6 @@ async function Search({ searchParams }: { searchParams: PageProps<"/search">["se
   const query = typeof q === "string" ? q.trim() : "";
   return (
     <>
-      <SearchBox key={query} query={query} />
       {query.length >= 2 ? (
         <Suspense key={query} fallback={<GridSkeleton />}>
           <Results query={query} />
@@ -89,7 +72,8 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <main className="page flex flex-col gap-6">
       <h1 className="page-title">Search anime</h1>
-      <Suspense fallback={<SearchBox />}>
+      <SearchBox />
+      <Suspense>
         <Search searchParams={searchParams} />
       </Suspense>
     </main>

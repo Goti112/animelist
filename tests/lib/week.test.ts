@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timeAgo } from "@/lib/dates";
+import { timeAgo, timeUntil } from "@/lib/dates";
 import { groupByDay } from "@/lib/week";
 
 const show = (airsAt: string) => ({ airsAt, episode: 2 });
@@ -40,6 +40,11 @@ describe("groupByDay", () => {
     expect(days.slice(1).flatMap((d) => d.items)).toEqual([]);
   });
 
+  it("marks what aired earlier today, before the next sync", () => {
+    const days = groupByDay([show("2026-12-22T20:00:00Z")], NOW, "UTC");
+    expect(days[0].items[0]).toMatchObject({ episode: 2, aired: true });
+  });
+
   it("does not claim that a show yet to start has aired", () => {
     const first = { airsAt: "2026-12-29T22:00:00Z", episode: 1 };
     const unknown = { airsAt: "2026-12-29T22:00:00Z", episode: null };
@@ -52,10 +57,21 @@ describe("timeAgo", () => {
     [10_000, "just now"],
     [60_000 * 5, "5 minutes ago"],
     [3_600_000, "1 hour ago"],
-    [86_400_000, "yesterday"],
+    [3_600_000 * 47, "47 hours ago"],
+    [3_600_000 * 70, "3 days ago"],
     [86_400_000 * 6, "6 days ago"],
     [86_400_000 * 60, "Oct 23, 2026"],
   ])("%d ms ago is %s", (ms, text) => {
     expect(timeAgo(new Date(NOW.getTime() - ms), NOW)).toBe(text);
+  });
+});
+
+describe("timeUntil", () => {
+  it.each([
+    [30_000, "any moment now"],
+    [3_600_000 * 47, "in 47 hours"],
+    [3_600_000 * 70, "in 3 days"],
+  ])("%d ms away is %s", (ms, text) => {
+    expect(timeUntil(new Date(NOW.getTime() + ms), NOW)).toBe(text);
   });
 });

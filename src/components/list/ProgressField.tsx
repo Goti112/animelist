@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+type Mode = "reading" | "editing" | "left by key";
+
 /** Reads "3 / 12"; pressing it turns the 3 into a field, to jump to an episode or go back. */
 export function ProgressField({
   progress,
@@ -12,14 +14,16 @@ export function ProgressField({
   episodes: number | null;
   onChange: (progress: number) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<Mode>("reading");
   const total = episodes ?? "?";
 
-  if (!editing) {
+  if (mode !== "editing") {
     return (
       <button
         type="button"
-        onClick={() => setEditing(true)}
+        // The field that had the focus is gone; whoever uses the keyboard goes on from here.
+        autoFocus={mode === "left by key"}
+        onClick={() => setMode("editing")}
         title="Set the episode"
         className="min-h-8 rounded px-1 tabular-nums decoration-dotted underline-offset-4 hover:underline"
       >
@@ -28,10 +32,12 @@ export function ProgressField({
     );
   }
 
-  function finish(value: string) {
-    setEditing(false);
-    const next = Number(value);
-    if (value !== "" && Number.isInteger(next) && next >= 0 && next !== progress) onChange(next);
+  function finish(value: string, next: Mode) {
+    setMode(next);
+    const episode = Number(value);
+    if (value !== "" && Number.isInteger(episode) && episode >= 0 && episode !== progress) {
+      onChange(episode);
+    }
   }
 
   return (
@@ -45,10 +51,14 @@ export function ProgressField({
         autoFocus
         aria-label="Episodes watched"
         onFocus={(e) => e.target.select()}
-        onBlur={(e) => finish(e.target.value)}
+        onBlur={(e) => finish(e.target.value, "reading")}
         onKeyDown={(e) => {
-          if (e.key === "Enter") finish(e.currentTarget.value);
-          if (e.key === "Escape") setEditing(false);
+          if (e.key === "Enter") {
+            // Or the same key press would land on the button and open the field again.
+            e.preventDefault();
+            finish(e.currentTarget.value, "left by key");
+          }
+          if (e.key === "Escape") setMode("left by key");
         }}
         className="field field-sm w-16"
       />

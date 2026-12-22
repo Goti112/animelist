@@ -76,7 +76,7 @@ describe("getFeed", () => {
     expect(new Set(seen).size).toBe(65);
   });
 
-  it.each(["", "abc", "1_", "_1", "99999999999999999999_1", "1_99999999999", "1_1_1"])(
+  it.each(["", "abc", "1_", "_1", "99999999999999999999_1", "1_99999999999", "1_1_1", "999999999999999_1"])(
     "starts over with the broken cursor %j",
     async (before) => {
       await post("bea", "Shown", 1);

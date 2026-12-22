@@ -21,7 +21,11 @@ export async function signUp(page: Page) {
 /** Opens the menu with the account's links and "Sign out". */
 export async function openAccountMenu(page: Page) {
   const button = page.getByRole("banner").getByRole("button", { expanded: false });
-  await button.click();
+  // A click before the page is interactive does nothing.
+  await expect(async () => {
+    await button.click({ timeout: 1000 });
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
 }
 
 export const usernameOf = (email: string) => email.replace("list", "l").split("@")[0];

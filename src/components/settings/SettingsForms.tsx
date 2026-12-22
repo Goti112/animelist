@@ -26,7 +26,8 @@ export function UsernameForm({ username }: { username: string }) {
         <input
           key={username}
           name="username"
-          defaultValue={username}
+          // A form goes back to its default after every try.
+          defaultValue={state && !state.ok ? state.typed : username}
           required
           minLength={3}
           maxLength={20}

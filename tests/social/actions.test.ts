@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { followAction, unfollowAction } from "@/app/feed/actions";
+import { followAction, removeFollowerAction, unfollowAction } from "@/app/feed/actions";
 import { type Db, setDb } from "@/db/client";
 import { createTestDb } from "@/db/test-db";
 import { getFollowing } from "@/server/social/follows";
@@ -37,6 +37,13 @@ describe("follow actions", () => {
     expect(await getFollowing(db, "id-ana")).toHaveLength(1);
     expect(await getFollowing(db, "id-bea")).toHaveLength(0);
     expect(await unfollowAction("bea")).toEqual({ ok: true });
+    expect(await getFollowing(db, "id-ana")).toHaveLength(0);
+  });
+
+  it("remove a follower of the signed-in user", async () => {
+    await followAction("bea");
+    session.userId = "id-bea";
+    expect(await removeFollowerAction("ana")).toEqual({ ok: true });
     expect(await getFollowing(db, "id-ana")).toHaveLength(0);
   });
 

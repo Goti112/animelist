@@ -2,18 +2,22 @@
 
 A fast, modern anime list: track episodes with one tap, rate with more nuance than 1–10, and import your list from MyAnimeList or AniList.
 
-![Anime page with the list controls](docs/screenshot.png)
+![Home with the shows being watched and what friends are up to](docs/screenshot.png)
 
 > Work in progress.
 
 ## What works today
 
-- Sign up with email or Google, then pick a username.
+- Sign up with email (or Google, once configured), then pick a username.
 - Search anime. Results come from our database first and from AniList when we have too few.
 - Add a show, tap **+1** per episode, change its status and score it from 1 to 10 in steps of 0.5. Changes show instantly and roll back with a message if saving fails. Reaching the last episode marks the show completed.
 - Import a whole list from MyAnimeList (by username or export file) or AniList (by username). It runs in the background; for shows you already have, whichever progress is further along wins, and your scores and dates are never replaced.
 - Every user has a profile at `/u/<username>` with up to 10 favourites, stats and their list; it can be made private, and visitors never see adult shows.
-- The catalog is copied from AniList in the background: the current season daily, recent years weekly and everything monthly.
+- Follow people, see what they start, finish or drop, and compare tastes: a percentage, what you both love, where you disagree and what they loved that you haven't seen.
+- A guide to what airs each day of the week in your own time zone, and every season as a grid.
+- Score story, animation, music and characters apart.
+- Settings: change username or password, download your list as JSON, delete the account.
+- The catalog is copied from AniList in the background: the current season and everything on air daily, recent years weekly and everything monthly.
 
 ## Stack, and why
 
@@ -28,7 +32,7 @@ A fast, modern anime list: track episodes with one tap, rate with more nuance th
 
 ## Architecture
 
-All business rules live in plain TypeScript services under `src/server/` (`catalog`, `list`, `import`, `profiles`, `anilist`, `mal`). Each takes a `db` and, for user data, an explicit `userId`, and never mutates a row by its id alone, so every write is scoped to its owner. Server Actions (`src/app/list/actions.ts`) and route handlers are thin: they resolve the session, validate input and call a service. The AniList client is injected into the services, so tests and e2e runs (`ANILIST_MOCK=1`) never touch the network.
+All business rules live in plain TypeScript services under `src/server/` (`catalog`, `list`, `import`, `profiles`, `social`, `anilist`, `mal`). Each takes a `db` and, for user data, an explicit `userId`, and never mutates a row by its id alone, so every write is scoped to its owner. Server Actions (`src/app/list/actions.ts`) and route handlers are thin: they resolve the session, validate input and call a service. The AniList client is injected into the services, so tests and e2e runs (`ANILIST_MOCK=1`) never touch the network.
 
 Long-running work lives in `src/workflows/`: workflow functions decide the order, and their steps call the same services. Run locally, Workflow keeps its state in `.workflow-data/` (git-ignored, safe to delete); `npx workflow web` shows the runs.
 
@@ -91,7 +95,7 @@ npm run test:e2e
 
 ## Deployment
 
-Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally `MAL_CLIENT_ID` and the Google variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production over Neon's direct (unpooled) connection:
+Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally `MAL_CLIENT_ID` and the Google variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production **before** deploying code that needs them, over Neon's direct (unpooled) connection:
 
 ```bash
 vercel env pull .env.production.local --environment production
@@ -110,7 +114,7 @@ npx workflow inspect runs --backend vercel   # follow it
 
 1. **Foundation**: accounts, catalog, list and ratings
 2. **Import** from MyAnimeList and AniList
-3. **Profile**, favourites and stats (this release)
-4. Follows, activity feed and compatibility
-5. Season calendar
-6. Category scores UI, polish and launch
+3. **Profile**, favourites and stats
+4. **Social**: follows, activity and compatibility
+5. **Season** guide
+6. **Category scores**, settings and the design of every screen (this release)

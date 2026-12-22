@@ -34,7 +34,8 @@ export function EntryControls({
   );
   const { save, error } = useSave();
   const [detailed, setDetailed] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  /** Null until asked for the first time, so that nothing takes the focus on load. */
+  const [removing, setRemoving] = useState<boolean | null>(null);
   const categoriesId = useId();
   const rated = SCORE_CATEGORIES.filter((category) => shown.categories[category] !== null).length;
   const finished = episodes !== null && shown.progress >= episodes;
@@ -125,13 +126,19 @@ export function EntryControls({
             >
               Remove
             </button>
-            <button type="button" onClick={() => setRemoving(false)} className="btn btn-sm">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setRemoving(false)}
+              className="btn btn-sm"
+            >
               Keep it
             </button>
           </div>
         ) : (
           <button
             type="button"
+            autoFocus={removing === false}
             onClick={() => setRemoving(true)}
             className="w-fit text-sm text-muted text-link"
           >
