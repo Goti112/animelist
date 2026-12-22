@@ -1,4 +1,4 @@
-import { integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 export const anime = pgTable("anime", {
   id: serial("id").primaryKey(),
@@ -17,6 +17,7 @@ export const anime = pgTable("anime", {
   bannerUrl: text("banner_url"),
   description: text("description"),
   averageScore: integer("average_score"),
+  isAdult: boolean("is_adult").notNull().default(false),
   nextAiringAt: timestamp("next_airing_at", { withTimezone: true }),
   nextAiringEpisode: integer("next_airing_episode"),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull(),
