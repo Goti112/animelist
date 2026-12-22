@@ -379,7 +379,7 @@ catch: map MalUserNotFoundError / null AniList list → user_not_found, MalListP
 - [ ] **Step 1:** Update the README and `.env.example`, then commit `docs: import and catalog preload`.
 - [ ] **Step 2 (needs the user):**
   1. Register an app at `https://myanimelist.net/apiconfig` and add `MAL_CLIENT_ID` to the Vercel project (production).
-  2. Merge to `main` and check that the Vercel account is `sissiii547-4979` (`vercel whoami`).
+  2. Merge to `main` and check that the Vercel account is the one that owns the project (`vercel whoami`).
   3. Apply the migration to production over the unpooled URL, as the README says.
 - [ ] **Step 3: Seed and verify production:**
   1. Run `vercel schedules invoke sync-catalog-full`, then follow the run (`npx workflow inspect runs --backend vercel`). Expected: `failedYears: []` and the catalog in the tens of thousands of rows.

@@ -1,40 +1,87 @@
 # Animelist
 
-A fast, modern anime list: track episodes with one tap, rate with more nuance than 1–10, and import your list from MyAnimeList or AniList.
+**Your anime list, one tap per episode.**
 
-![Home with the shows being watched and what friends are up to](docs/screenshot.png)
+![Tapping +1 fills a show's episode bar, then the weekly guide, a comparison of tastes and a year in review](docs/images/demo.webp)
 
-> Work in progress. The product design is in `docs/superpowers/specs` and the roadmap in `docs/superpowers/plans`.
+Keep track of what you watch, score it with more nuance than 1–10 and see how your taste compares with your friends'. Bring your list from MyAnimeList or AniList and carry on where you were. It looks like a printed TV guide: ink, paper and a yellow highlighter for what is yours.
 
-## What works today
+### [▶ Open Animelist](https://animelist-smoky.vercel.app)
 
-- Sign up with email (or Google, once configured), then pick a username.
-- Search anime. Results come from our database first and from AniList when we have too few.
-- Add a show, tap **+1** per episode, change its status and score it from 1 to 10 in steps of 0.5. Changes show instantly and roll back with a message if saving fails. Reaching the last episode marks the show completed.
-- Import a whole list from MyAnimeList (by username or export file) or AniList (by username). It runs in the background; for shows you already have, whichever progress is further along wins, and your scores and dates are never replaced.
-- Every user has a profile at `/u/<username>` with up to 10 favourites, stats and their list; it can be made private, and visitors never see adult shows.
-- Follow people, see what they start, finish or drop, and compare tastes: a percentage, what you both love, where you disagree and what they loved that you haven't seen.
-- A guide to what airs each day of the week in your own time zone, every season as a grid, and every genre.
-- Score story, animation, music and characters apart.
-- Settings: change username or password, download your list as JSON, delete the account.
-- The catalog is copied from AniList in the background: the current season and everything on air daily, recent years weekly and everything monthly.
+[![CI](https://github.com/Goti112/animelist/actions/workflows/ci.yml/badge.svg)](https://github.com/Goti112/animelist/actions/workflows/ci.yml) · [Español](README.es.md)
+
+## A look inside
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/season-dark.webp"><img src="docs/images/season-light.webp" alt="The week's episodes in columns by day"></picture><br><b>This week.</b> What airs each day, in your own time zone.</td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-dark.webp"><img src="docs/images/compare-light.webp" alt="73% match with another user and the shows they loved"></picture><br><b>You and a friend.</b> How alike your tastes are, and what they loved that you haven't seen.</td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/profile-dark.webp"><img src="docs/images/profile-light.webp" alt="A profile with ten favourites and stats"></picture><br><b>Your profile.</b> Favourites and stats, public or private.</td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/year-dark.webp"><img src="docs/images/year-light.webp" alt="A year in review with shows finished, episodes and best scores"></picture><br><b>Your year.</b> What you finished, how long it took and what you loved most.</td>
+</tr>
+</table>
+
+*Made-up accounts, real shows. The screenshots follow your light or dark theme, like the app.*
+
+## What you can do
+
+- **Update in one tap:** +1, status and score change instantly, and roll back with a message if saving fails. The last episode marks the show completed.
+- **Move in without losing anything:** import from AniList by username, or from MyAnimeList with its export file. Whichever progress is further along wins, and your scores and dates are never replaced.
+- **Score with nuance:** from 1 to 10 in half points, and story, animation, music and characters apart if you like.
+- **Follow people:** see what they start, finish or drop, and compare tastes.
+- **Find something to watch:** the weekly guide, every season, every genre, or a random pick from your list.
+- **Take it with you:** install it as an app, download your list as JSON, or delete your account.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Browser -->|Server Actions| Services[Services<br/>src/server]
+    Schedules[Vercel schedules] --> Workflows[Durable workflows<br/>src/workflows]
+    Browser -->|start an import| Workflows
+    Workflows --> Services
+    Services <--> Postgres[(Postgres)]
+    Services -->|only when we lack a show| AniList
+    Workflows -->|20 requests a minute at most| AniList
+    Workflows --> MAL[MyAnimeList]
+```
+
+| Piece | What it does | Where |
+| --- | --- | --- |
+| Services | Every business rule, in plain TypeScript | `src/server/` |
+| Workflows | Imports and catalog syncs that survive restarts | `src/workflows/` |
+| Actions and pages | Check the session, validate, call a service | `src/app/` |
+| Schema and migrations | Typed tables, constraints and indexes | `src/db/`, `drizzle/` |
+
+### Ten quick taps are ten episodes
+
+Each +1 is a single atomic SQL statement, so fast taps or two open tabs never lose one. The tests fire them at once against a real Postgres. See [`src/server/list/service.ts`](src/server/list/service.ts).
+
+### An import never moves your list backwards
+
+A whole batch merges in one statement, evaluated against the locked rows: if you change a show while it is being imported, your change stays. See [`src/server/import/merge.ts`](src/server/import/merge.ts).
+
+### AniList can go down and the list still works
+
+The catalog is copied into our database, so pages don't wait for anyone else. AniList allows about 30 requests a minute: all background work shares 20 and leaves the rest to people searching. See [`src/workflows/anilist-budget.ts`](src/workflows/anilist-budget.ts).
+
+### Compatibility is a correlation
+
+Someone strict and someone generous who prefer the same shows still match. It takes at least 5 shows scored by both. See [`src/server/social/compatibility.ts`](src/server/social/compatibility.ts).
 
 ## Stack, and why
 
 | | |
 | --- | --- |
-| **Next.js** (App Router, Cache Components) on **Vercel** | One deployable app; Server Actions for writes; free hosting tier. |
-| **Postgres on Neon** + **Drizzle** | Real SQL for the rules that matter (an atomic +1, check constraints on scores) with typed queries and versioned migrations. Neon's free tier fits. |
-| **Better Auth** | Email and Google sign-in stored in our own database, no per-user pricing. |
-| **AniList GraphQL API** | The catalog source. We copy what we show into our database, so pages keep working when AniList is slow, down or rate-limiting (it currently allows about 30 requests a minute). |
-| **Vercel Workflow** | Imports and catalog syncs take minutes and must survive restarts and AniList's rate limit. All background work shares one limit of 20 AniList requests a minute, which leaves the rest to people searching. |
-| **Vitest** + **PGlite**, **Playwright** | Service tests run against an in-memory Postgres with the real migrations; end-to-end tests drive a production build. |
+| **Next.js** (App Router, Cache Components) on **Vercel** | One app to deploy, with Server Actions for writes. |
+| **Postgres on Neon** + **Drizzle** | Real SQL for the rules that matter, typed queries and versioned migrations. |
+| **Better Auth** | Accounts live in our own database. |
+| **Vercel Workflow** | Imports take minutes and must survive restarts and rate limits. |
+| **Vitest** + **PGlite**, **Playwright** | Services are tested on an in-memory Postgres with the real migrations; the browser tests drive a production build. |
 
-## Architecture
-
-All business rules live in plain TypeScript services under `src/server/` (`catalog`, `list`, `import`, `profiles`, `social`, `anilist`, `mal`). Each takes a `db` and, for user data, an explicit `userId`, and never mutates a row by its id alone, so every write is scoped to its owner. Server Actions (`src/app/list/actions.ts`) and route handlers are thin: they resolve the session, validate input and call a service. The AniList client is injected into the services, so tests and e2e runs (`ANILIST_MOCK=1`) never touch the network.
-
-Long-running work lives in `src/workflows/`: workflow functions decide the order, and their steps call the same services. Run locally, Workflow keeps its state in `.workflow-data/` (git-ignored, safe to delete); `npx workflow web` shows the runs.
+The original designs and the decisions behind them are in [`docs/`](docs), most of them in Spanish.
 
 ## Local setup
 
@@ -111,11 +158,18 @@ vercel schedules invoke sync-catalog-full
 npx workflow inspect runs --backend vercel   # follow it
 ```
 
-## Roadmap
+## Contributing
 
-1. **Foundation**: accounts, catalog, list and ratings
-2. **Import** from MyAnimeList and AniList
-3. **Profile**, favourites and stats
-4. **Social**: follows, activity and compatibility
-5. **Season** guide
-6. **Category scores**, settings and the design of every screen (this release)
+Issues and pull requests are welcome. Work on a branch: `main` deploys to production. [`AGENTS.md`](AGENTS.md) sums up the project's rules, for people and for coding agents. Claude Code cloud sessions set themselves up with [`scripts/cloud-setup.sh`](scripts/cloud-setup.sh).
+
+## Known limits
+
+- The interface is only in English.
+- Google sign-in, password recovery and importing by MyAnimeList username stay hidden until their keys are configured.
+- It installs as an app, but needs a connection.
+
+## Credits and license
+
+Anime data and covers come from [AniList](https://anilist.co); covers belong to their owners and are not covered by this license. Not affiliated with AniList or MyAnimeList.
+
+Code under [MIT](LICENSE).
