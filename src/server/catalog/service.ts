@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { type AniListClient, AniListUnavailableError } from "@/server/anilist/client";
 import { type MappedAnime, mapMedia } from "@/server/anilist/map";
+import { withoutNulls } from "@/server/text";
 
 const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const MIN_QUERY_LENGTH = 2;
@@ -126,7 +127,7 @@ export async function searchCatalog(
   client: AniListClient,
   rawQuery: string,
 ): Promise<Anime[]> {
-  const query = rawQuery.trim();
+  const query = withoutNulls(rawQuery).trim();
   if (query.length < MIN_QUERY_LENGTH) return [];
 
   const local = await searchLocal(db, query);

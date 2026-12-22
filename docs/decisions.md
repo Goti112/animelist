@@ -16,3 +16,24 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - El anime adulto no sale nunca en la actividad ni en la comparación.
 - **Compatibilidad:** correlación de notas llevada a 0–100 %, con 5 series puntuadas en común como mínimo. Si uno de los dos pone siempre la misma nota, la correlación no existe; entonces se usa lo parecidas que son las notas.
 - Se añade un buscador de personas por nombre de usuario; los perfiles privados no aparecen.
+- Puedes quitar a un seguidor desde Actividad. Quien ya te seguía sigue viendo tu nombre si te haces privado, así que hacía falta una salida.
+
+## Plan 5: temporada
+
+- La guía semanal usa la zona horaria del navegador. Empieza hoy, no el lunes. Lo que estás viendo o piensas ver va subrayado en amarillo.
+- La sincronización diaria trae también todo lo que está en emisión, no solo la temporada actual. Antes, en diciembre desaparecían los finales de otoño, y las series largas como One Piece se quedaban con la fecha caducada.
+
+## Plan 6: notas por categoría, ajustes y diseño
+
+- **Diseño:** una guía de televisión impresa. Tinta sobre papel, titulares condensados y un único color, amarillo de subrayador, solo para lo tuyo y lo de ahora. Tema claro u oscuro según el sistema.
+- Las notas por categoría van detrás de "More scores" y no cambian la nota general.
+- Marcar "Completed" por error ya no pierde el episodio: al volver a otro estado se recupera por dónde ibas.
+- El botón de Google se oculta mientras no esté configurado; en producción ahora mismo se ve y falla.
+- Ajustes: cambiar nombre (el antiguo queda libre y sus enlaces dejan de funcionar), cambiar contraseña (cierra las demás sesiones), descargar la lista y borrar la cuenta.
+- **Pendiente:** no hay recuperación de contraseña ni verificación de correo, porque falta un proveedor de envío. Con el teclado, en Windows y Linux, recorrer el desplegable de estado guarda cada opción por la que pasas.
+
+## Al publicar
+
+1. Aplicar las migraciones 0003 a 0006 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
+2. Fusionar y esperar al despliegue.
+3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.

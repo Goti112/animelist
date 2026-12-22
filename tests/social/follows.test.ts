@@ -6,8 +6,10 @@ import { createTestDb } from "@/db/test-db";
 import {
   follow,
   getFollowCounts,
+  getFollowers,
   getFollowing,
   isFollowing,
+  removeFollower,
   searchProfiles,
   unfollow,
 } from "@/server/social/follows";
@@ -85,4 +87,21 @@ describe("searchProfiles", () => {
     expect(await searchProfiles(db, "%%")).toEqual([]);
     expect(await searchProfiles(db, "a")).toEqual([]);
   });
+});
+
+describe("removeFollower", () => {
+  it("takes one follower away and leaves who they follow back", async () => {
+    await follow(db, "id-bea", "ana");
+    await follow(db, "id-carl", "ana");
+    await follow(db, "id-ana", "bea");
+    expect(names(await getFollowers(db, "id-ana"))).toEqual(["bea", "carl"]);
+    await removeFollower(db, "id-ana", "bea");
+    expect(names(await getFollowers(db, "id-ana"))).toEqual(["carl"]);
+    expect(names(await getFollowing(db, "id-ana"))).toEqual(["bea"]);
+  });
+});
+
+it("null bytes find nobody instead of failing", async () => {
+  expect(await searchProfiles(db, "\0\0be")).toEqual([{ username: "bea" }]);
+  expect(await follow(db, "id-ana", "be\0a")).toBe(false);
 });

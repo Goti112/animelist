@@ -4,8 +4,8 @@ import { anime, follows, listEntries, type ListStatus, profiles } from "@/db/sch
 
 const PAGE_SIZE = 30;
 const MAX_INT = 2_147_483_647;
-/** The last instant a JavaScript date can hold. */
-const MAX_TIME = 8.64e15;
+/** The end of the year 9999: later ones are written in a way Postgres does not read. */
+const MAX_TIME = 253_402_300_799_999;
 
 export interface FeedItem {
   id: number;

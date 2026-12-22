@@ -37,7 +37,7 @@ export function groupByDay<T extends { airsAt: string; episode: number | null }>
       if (episode === null || episode < 2) continue;
       days[0].items.push({ show, time: time.format(at), episode: episode - 1, aired: true });
     } else {
-      byKey.get(date)?.items.push({ show, time: time.format(at), episode, aired: false });
+      byKey.get(date)?.items.push({ show, time: time.format(at), episode, aired: at < now });
     }
   }
   days[0].items.sort((a, b) => a.time.localeCompare(b.time));

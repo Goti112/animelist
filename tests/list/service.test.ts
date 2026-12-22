@@ -425,3 +425,39 @@ describe("setProgress on a completed show", () => {
     expect((await setProgress(db, "a", unknown, 4))?.status).toBe("completed");
   });
 });
+
+describe("completing a show by mistake", () => {
+  it("goes back to the episode it was on, through any other statuses", async () => {
+    const animeId = await given(12, { progress: 3 });
+    expect((await setStatus(db, "a", animeId, "completed"))?.progress).toBe(12);
+    await setStatus(db, "a", animeId, "completed");
+    expect(await setStatus(db, "a", animeId, "planning")).toMatchObject({ progress: 3 });
+    expect(await setStatus(db, "a", animeId, "paused")).toMatchObject({
+      status: "paused",
+      progress: 3,
+      finishedAt: null,
+    });
+  });
+
+  it("does not leave a finish date when it is dropped instead", async () => {
+    const animeId = await given(12, { progress: 3 });
+    await setStatus(db, "a", animeId, "completed");
+    expect(await setStatus(db, "a", animeId, "dropped")).toMatchObject({
+      progress: 3,
+      finishedAt: null,
+    });
+  });
+
+  it("forgets that episode once the progress changes", async () => {
+    const animeId = await given(12, { progress: 3 });
+    await setStatus(db, "a", animeId, "completed");
+    await setProgress(db, "a", animeId, 11);
+    await incrementProgress(db, "a", animeId);
+    expect((await setStatus(db, "a", animeId, "watching"))?.progress).toBe(12);
+  });
+});
+
+it("a null byte in the title filter matches as if it were not there", async () => {
+  await given(12);
+  expect((await getListPage(db, "a", { status: "watching", query: "\0" })).total).toBe(1);
+});

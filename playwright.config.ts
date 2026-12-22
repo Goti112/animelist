@@ -2,6 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests/e2e",
+  // One server process answers them all: more browsers only make each other wait.
+  workers: 4,
+  timeout: 60_000,
   use: { baseURL: "http://localhost:3000", trace: "off" },
   projects: [
     {

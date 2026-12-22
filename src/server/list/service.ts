@@ -3,6 +3,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import { type Anime, anime, type ListEntry, listEntries, type ListStatus } from "@/db/schema";
 import { LIST_STATUSES } from "@/lib/list-status";
+import { withoutNulls } from "@/server/text";
 import { parseScore } from "./score";
 
 // Every mutation is scoped by (userId, animeId); none takes an entry id. Those that need an
@@ -69,6 +70,7 @@ function progressChanges(next: SQL, episodes: number | null) {
   if (episodes === null) {
     return {
       progress: next,
+      progressBeforeCompleted: null,
       status: watching,
       statusChangedAt: statusChange(watching),
       startedAt: started,
@@ -80,6 +82,7 @@ function progressChanges(next: SQL, episodes: number | null) {
   const nextStatus = sql`CASE WHEN ${completes} THEN 'completed' WHEN ${starts} THEN 'watching' ELSE ${status} END`;
   return {
     progress: capped,
+    progressBeforeCompleted: null,
     status: nextStatus,
     statusChangedAt: statusChange(nextStatus),
     startedAt: started,
@@ -122,10 +125,19 @@ export async function setStatus(
     status,
     statusChangedAt: statusChange(sql`${status}::list_status`),
   };
+  const { progress, progressBeforeCompleted: before } = listEntries;
   if (status === "completed") {
     const episodes = await getEpisodes(db, animeId);
-    if (episodes !== null) changes.progress = episodes;
+    if (episodes !== null) {
+      changes.progress = episodes;
+      changes.progressBeforeCompleted = sql`CASE WHEN ${listEntries.status} = 'completed' THEN ${before} ELSE ${progress} END`;
+    }
     changes.finishedAt = sql`COALESCE(${listEntries.finishedAt}, ${today()}::date)`;
+  }
+  if (status !== "completed") {
+    changes.progress = sql`COALESCE(${before}, ${progress})`;
+    changes.progressBeforeCompleted = null;
+    changes.finishedAt = sql`CASE WHEN ${before} IS NULL THEN ${listEntries.finishedAt} END`;
   }
   if (status === "watching") {
     changes.startedAt = sql`COALESCE(${listEntries.startedAt}, ${today()}::date)`;
@@ -280,11 +292,12 @@ export async function getListPage(
     page = 1,
   }: { status: ListStatus; sort?: ListSort; query?: string; page?: number },
 ): Promise<ListPage> {
-  const pattern = `%${query.trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const filter = withoutNulls(query).trim();
+  const pattern = `%${filter.replace(/[\\%_]/g, "\\$&")}%`;
   const matching = and(
     eq(listEntries.userId, userId),
     eq(listEntries.status, status),
-    query.trim()
+    filter
       ? or(
           ilike(anime.titleRomaji, pattern),
           ilike(anime.titleEnglish, pattern),

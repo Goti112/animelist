@@ -11,7 +11,6 @@ const SORT_LABELS: Record<ListSort, string> = {
   score: "Score",
 };
 
-/** A plain form, so it also works before the scripts load. */
 export function ListFilters({
   status,
   sort,

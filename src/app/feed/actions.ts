@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireUserId, UnauthorizedError } from "@/server/auth/session";
-import { follow, unfollow } from "@/server/social/follows";
+import { follow, removeFollower, unfollow } from "@/server/social/follows";
 
 export type FollowResult =
   | { ok: true }
@@ -38,6 +38,13 @@ export async function followAction(username: string): Promise<FollowResult> {
 export async function unfollowAction(username: string): Promise<FollowResult> {
   return run(username, async (userId, name) => {
     await unfollow(getDb(), userId, name);
+    return true;
+  });
+}
+
+export async function removeFollowerAction(username: string): Promise<FollowResult> {
+  return run(username, async (userId, name) => {
+    await removeFollower(getDb(), userId, name);
     return true;
   });
 }
