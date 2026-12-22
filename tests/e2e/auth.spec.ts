@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openAccountMenu } from "./sign-up";
 
 test("sign up, pick a username, see the list, sign out", async ({ page, context }) => {
   const id = Date.now();
@@ -13,9 +14,11 @@ test("sign up, pick a username, see the list, sign out", async ({ page, context 
 
   await expect(page).toHaveURL(/\/list/);
   await expect(page.getByText("Your list is empty")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: `user${id}` })).toBeVisible();
 
   // A failed sign-out must say so and leave the button usable.
   await page.route("**/api/auth/sign-out", (route) => route.abort());
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't sign out" })).toBeVisible();
   await expect(page).toHaveURL(/\/list/);
@@ -23,7 +26,7 @@ test("sign up, pick a username, see the list, sign out", async ({ page, context 
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   await page.goto("/list");
   await expect(page).toHaveURL(/\/sign-in/);
   // The session is gone on the server too, not just hidden in this browser.

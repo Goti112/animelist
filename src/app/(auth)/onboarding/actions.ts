@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { USERNAME_ERRORS } from "@/lib/username";
@@ -10,5 +11,7 @@ export async function chooseUsername(_prev: string | null, form: FormData): Prom
   const userId = await requireUserId();
   const result = await createProfile(getDb(), userId, String(form.get("username") ?? ""));
   if (!result.ok) return USERNAME_ERRORS[result.reason];
+  // The header has just gained a name.
+  revalidatePath("/", "layout");
   redirect("/list");
 }

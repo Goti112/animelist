@@ -20,7 +20,7 @@ const LABEL = "flex max-w-sm flex-col gap-1.5 text-sm font-medium";
 export function UsernameForm({ username }: { username: string }) {
   const [state, action, pending] = useActionState(renameAction, null);
   return (
-    <form action={action} className="flex flex-col items-start gap-3">
+    <form action={action} className="flex w-full flex-col items-start gap-3">
       <label className={`${LABEL} w-full`}>
         Username
         <input
@@ -77,7 +77,7 @@ export function PasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col items-start gap-3">
+    <form onSubmit={onSubmit} className="flex w-full flex-col items-start gap-3">
       <label className={`${LABEL} w-full`}>
         Current password
         <input name="current" type="password" required autoComplete="current-password" className="field font-normal" />
@@ -128,7 +128,7 @@ export function DeleteAccount({ username, hasPassword }: { username: string; has
   }
 
   return (
-    <details>
+    <details className="w-full">
       <summary className="btn w-fit list-none text-danger">Delete my account</summary>
       <form onSubmit={onSubmit} className="mt-4 flex flex-col items-start gap-3">
         <p className="max-w-prose">

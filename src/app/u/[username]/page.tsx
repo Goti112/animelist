@@ -53,7 +53,7 @@ function Favourites({ favorites, isOwner }: Pick<Visible, "favorites" | "isOwner
                 </span>
               </Link>
               {isOwner && (
-                <span className="flex gap-1">
+                <span className="mt-auto flex gap-1">
                   {i > 0 && (
                     <FavoritesButton
                       animeIds={movedUp(i)}
