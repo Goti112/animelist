@@ -315,6 +315,7 @@ const SORT_COLUMNS: Record<ListSort, SQL[]> = {
 };
 
 export interface ListPage {
+  status: ListStatus;
   entries: ListEntryWithAnime[];
   /** How many entries match, on every page. */
   total: number;
@@ -329,16 +330,26 @@ export function clampPage(page: number, pageCount: number): number {
   return Number.isInteger(page) ? Math.min(Math.max(page, 1), pageCount) : 1;
 }
 
+/** With no `status` it is the first section with something in it, in tab order. */
 export async function getListPage(
   db: Db,
   userId: string,
   {
-    status,
+    status: wanted,
     sort = "updated",
     query = "",
     page = 1,
-  }: { status: ListStatus; sort?: ListSort; query?: string; page?: number },
+  }: { status: ListStatus | null; sort?: ListSort; query?: string; page?: number },
 ): Promise<ListPage> {
+  const countRows = await db
+    .select({ status: listEntries.status, n: count() })
+    .from(listEntries)
+    .where(eq(listEntries.userId, userId))
+    .groupBy(listEntries.status);
+  const counts = Object.fromEntries(LIST_STATUSES.map((s) => [s, 0])) as Record<ListStatus, number>;
+  for (const row of countRows) counts[row.status] = row.n;
+  const status = wanted ?? LIST_STATUSES.find((s) => counts[s] > 0) ?? "watching";
+
   const filter = withoutNulls(query).trim();
   const pattern = `%${filter.replace(/[\\%_]/g, "\\$&")}%`;
   const matching = and(
@@ -352,18 +363,11 @@ export async function getListPage(
         )
       : undefined,
   );
-  const [countRows, [{ total }]] = await Promise.all([
-    db
-      .select({ status: listEntries.status, n: count() })
-      .from(listEntries)
-      .where(eq(listEntries.userId, userId))
-      .groupBy(listEntries.status),
-    db
-      .select({ total: count() })
-      .from(listEntries)
-      .innerJoin(anime, eq(anime.id, listEntries.animeId))
-      .where(matching),
-  ]);
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(matching);
 
   const pageCount = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
   const current = clampPage(page, pageCount);
@@ -376,9 +380,8 @@ export async function getListPage(
     .limit(LIST_PAGE_SIZE)
     .offset((current - 1) * LIST_PAGE_SIZE);
 
-  const counts = Object.fromEntries(LIST_STATUSES.map((s) => [s, 0])) as Record<ListStatus, number>;
-  for (const row of countRows) counts[row.status] = row.n;
   return {
+    status,
     entries: rows.map((row) => ({ ...row.entry, anime: row.anime })),
     total,
     page: current,

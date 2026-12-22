@@ -32,15 +32,15 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
   const profile = await getProfileByUserId(db, userId);
   if (!profile) redirect(withNext("/onboarding", here));
 
-  const status = isListStatus(params.status) ? params.status : "watching";
   const sort = isSort(params.sort) ? params.sort : "updated";
   const query = typeof params.q === "string" ? params.q.trim() : "";
   const list = await getListPage(db, userId, {
-    status,
+    status: isListStatus(params.status) ? params.status : null,
     sort,
     query,
     page: Number(params.page ?? 1),
   });
+  const { status } = list;
   const href = (next: ListStatus | null, page = 1) => {
     const search = new URLSearchParams({ status: next ?? status });
     if (sort !== "updated") search.set("sort", sort);
