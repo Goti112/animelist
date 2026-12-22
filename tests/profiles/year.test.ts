@@ -25,8 +25,10 @@ async function finish(
   return animeId;
 }
 
-async function year(year: number, viewerId: string | null = "a") {
-  const page = await getYearPage(db, { username: "ana", viewerId, year });
+const NOW = new Date("2027-06-01T12:00:00Z");
+
+async function year(year: number, viewerId: string | null = "a", now = NOW) {
+  const page = await getYearPage(db, { username: "ana", viewerId, year, now });
   if (page?.kind !== "visible") throw new Error(`not visible: ${page?.kind}`);
   return page;
 }
@@ -47,6 +49,23 @@ describe("getYearPage", () => {
       months: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
       years: [2027, 2026, 2025],
     });
+  });
+
+  it("ignores mistyped years, but not a new one that has begun further east", async () => {
+    await finish("0208-01-01");
+    await finish("1850-01-01");
+    await finish("2027-01-01");
+    await finish("2062-01-01");
+    expect((await year(2062)).finished).toBe(0);
+    expect((await year(2027)).years).toEqual([2027]);
+    expect((await year(2027, "a", new Date("2026-12-31T09:00:00Z"))).years).toEqual([]);
+    expect((await year(2027, "a", new Date("2026-12-31T11:00:00Z"))).years).toEqual([2027]);
+  });
+
+  it("tells the owner alone that visitors do not see their adult shows", async () => {
+    await finish("2026-02-01", {}, true);
+    expect(await year(2026)).toMatchObject({ hasAdult: true, isPublic: true });
+    expect((await year(2026, null)).hasAdult).toBe(false);
   });
 
   it("leaves out a show that is no longer completed", async () => {

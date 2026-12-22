@@ -54,9 +54,12 @@ async function Year({ params }: Pick<Props, "params">) {
   const profile = `/u/${page.username}`;
   if (page.kind === "private") {
     return (
-      <Empty title="This profile is private">
-        <p>Only {page.username} can see their list.</p>
-      </Empty>
+      <div className="flex flex-col gap-8">
+        <h1 className="page-title break-all">@{page.username}</h1>
+        <Empty title="This profile is private">
+          <p>Only {page.username} can see their list.</p>
+        </Empty>
+      </div>
     );
   }
 
@@ -72,7 +75,7 @@ async function Year({ params }: Pick<Props, "params">) {
           </Link>
           &apos;s <span className="bg-mark px-2 text-on-mark">{year}</span>
         </h1>
-        {page.years.length > 1 && (
+        {page.years.some((one) => one !== year) && (
           <nav aria-label="Years" className="flex flex-wrap gap-1">
             {page.years.map((one) => (
               <Link
@@ -85,6 +88,14 @@ async function Year({ params }: Pick<Props, "params">) {
               </Link>
             ))}
           </nav>
+        )}
+        {page.isOwner && (
+          <p className="max-w-prose text-sm text-muted">
+            {page.isPublic ? "Anyone with the link can see this page." : "Only you can see this page."}
+            {page.isPublic &&
+              page.hasAdult &&
+              " Visitors never see the adult shows on your list, and their numbers leave them out."}
+          </p>
         )}
       </header>
 
