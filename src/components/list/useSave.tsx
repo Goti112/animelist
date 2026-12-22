@@ -25,6 +25,14 @@ export function useSave() {
     return () => clearTimeout(timer);
   }, [error]);
 
+  // Changes go one after another; closing the tab would lose those still waiting.
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending]);
+
   function save(action: () => Promise<ActionResult>, optimistic?: () => void) {
     setError(null);
     startTransition(async () => {

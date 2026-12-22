@@ -33,3 +33,35 @@ test("sign up, pick a username, see the list, sign out", async ({ page, context 
   expect((await context.request.get("/api/auth/get-session")).ok()).toBe(true);
   expect(await (await context.request.get("/api/auth/get-session")).json()).toBeNull();
 });
+
+test("signing up from a show comes back to it", async ({ page }) => {
+  await page.goto("/search?q=frieren");
+  await page.getByRole("link", { name: /Frieren/ }).first().click();
+  await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page).toHaveURL(/\/sign-up\?next=/);
+  // The page before stays in the document, hidden.
+  const form = page.locator("main:visible");
+  const id = Date.now();
+  await form.getByLabel("Email").fill(`back${id}@test.dev`);
+  await form.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByLabel("Username").fill(`back${id}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/anime\/\d+$/);
+  await expect(page.getByRole("button", { name: "Add to list", exact: true })).toBeVisible();
+
+  // Closing the tab while a change is on its way asks first.
+  await page.getByRole("region", { name: "Your list" }).getByRole("button").click();
+  await expect(page.getByRole("button", { name: "+1" })).toBeVisible();
+  await page.route("**/anime/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue().catch(() => {});
+  });
+  await page.getByRole("button", { name: "+1" }).click();
+  const dialog = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  expect((await dialog).type()).toBe("beforeunload");
+  await (await dialog).accept();
+});

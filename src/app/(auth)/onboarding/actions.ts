@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
+import { nextPath } from "@/lib/next-path";
 import { USERNAME_ERRORS } from "@/lib/username";
 import { requireUserId } from "@/server/auth/session";
 import { createProfile } from "@/server/profiles/service";
@@ -13,5 +14,5 @@ export async function chooseUsername(_prev: string | null, form: FormData): Prom
   if (!result.ok) return USERNAME_ERRORS[result.reason];
   // The header has just gained a name.
   revalidatePath("/", "layout");
-  redirect("/list");
+  redirect(nextPath(String(form.get("search") ?? "")) ?? "/list");
 }

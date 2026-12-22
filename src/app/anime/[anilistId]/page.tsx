@@ -1,20 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Fragment, type ReactNode, Suspense } from "react";
 import { Cover, displayTitle } from "@/components/anime/Cover";
+import { ShowGrid } from "@/components/anime/ShowGrid";
 import { AddToListButton } from "@/components/list/AddToListButton";
 import { EntryControls } from "@/components/list/EntryControls";
 import { toEntryState } from "@/components/list/optimistic";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import { timeUntil } from "@/lib/dates";
 import { genreHref } from "@/lib/genre";
+import { STATUS_LABELS } from "@/lib/list-status";
+import { withNext } from "@/lib/next-path";
 import { formatLabel, isSeason, seasonLabel } from "@/lib/season";
 import { getAniListClient } from "@/server/anilist/client";
 import { getUserId } from "@/server/auth/session";
+import { getSimilarShows, nextEpisode } from "@/server/catalog/browse";
 import { getAnime, getAnimeWithGenresStudios } from "@/server/catalog/service";
 import { formatScore } from "@/server/list/score";
 import { getAnimeUserStats, getEntriesFor } from "@/server/list/service";
+import { getFollowedEntries } from "@/server/social/friends";
 
 type Params = PageProps<"/anime/[anilistId]">["params"];
 
@@ -57,7 +64,57 @@ const STATUS: Record<string, string> = {
   HIATUS: "On hiatus",
 };
 
+async function Friends({
+  userId,
+  animeId,
+  episodes,
+}: {
+  userId: string;
+  animeId: number;
+  episodes: number | null;
+}) {
+  const entries = await getFollowedEntries(getDb(), userId, animeId);
+  if (!entries.length) return null;
+  return (
+    <section aria-label="People you follow" className="flex flex-col gap-2">
+      <h2 className="section-title">People you follow</h2>
+      <ul className="max-w-[65ch] divide-y border-y">
+        {entries.map((entry) => (
+          <li key={entry.username} className="flex items-baseline gap-3 py-2">
+            <Link href={`/u/${entry.username}`} className="min-w-0 truncate font-semibold hover:underline">
+              {entry.username}
+            </Link>
+            <span className="text-sm tabular-nums text-muted">
+              {STATUS_LABELS[entry.status]}
+              {entry.status !== "completed" &&
+                entry.progress > 0 &&
+                ` · ${entry.progress} / ${episodes ?? "?"}`}
+            </span>
+            {entry.scoreX10 !== null && (
+              <span className="ml-auto text-lg font-bold tabular-nums">
+                {formatScore(entry.scoreX10)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+async function Similar({ animeId, userId }: { animeId: number; userId?: string }) {
+  const shows = await getSimilarShows(getDb(), animeId, { userId });
+  if (!shows.length) return null;
+  return (
+    <section aria-label="More like this" className="flex flex-col gap-4 pt-6 sm:col-span-2">
+      <h2 className="section-title">More like this</h2>
+      <ShowGrid shows={shows} />
+    </section>
+  );
+}
+
 async function AnimeDetails({ params }: { params: Params }) {
+  await connection();
   const db = getDb();
   const found = await findAnime((await params).anilistId);
   if (!found) notFound();
@@ -69,6 +126,8 @@ async function AnimeDetails({ params }: { params: Params }) {
   ]);
   if (!anime) notFound();
   const entry = userId ? (await getEntriesFor(db, userId, [anime.id])).get(anime.id) : undefined;
+  const now = new Date();
+  const next = nextEpisode(anime, now);
   const title = displayTitle(anime);
   const otherTitles = [anime.titleRomaji, anime.titleNative].filter((t) => t && t !== title);
 
@@ -104,7 +163,10 @@ async function AnimeDetails({ params }: { params: Params }) {
             <AddToListButton animeId={anime.id} />
           ) : (
             <p>
-              <Link href="/sign-in" className="text-link font-semibold">
+              <Link
+                href={withNext("/sign-in", `/anime/${anime.anilistId}`)}
+                className="text-link font-semibold"
+              >
                 Sign in
               </Link>{" "}
               to add it to your list.
@@ -115,10 +177,16 @@ async function AnimeDetails({ params }: { params: Params }) {
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
           {anime.format && <Fact name="Format">{formatLabel(anime.format)}</Fact>}
           <Fact name="Episodes">
-            {anime.episodes ?? "Unknown"}
-            {anime.durationMin ? ` × ${anime.durationMin} min` : ""}
+            {anime.episodes !== null
+              ? `${anime.episodes}${anime.durationMin ? ` × ${anime.durationMin} min` : ""}`
+              : `Not known yet${anime.durationMin ? ` · ${anime.durationMin} min each` : ""}`}
           </Fact>
           {anime.status && <Fact name="Status">{STATUS[anime.status] ?? anime.status}</Fact>}
+          {next && (
+            <Fact name={next.episode === null ? "Next episode" : `Episode ${next.episode}`}>
+              <time dateTime={next.at.toISOString()}>{timeUntil(next.at, now)}</time>
+            </Fact>
+          )}
           {isSeason(anime.season) && anime.seasonYear && (
             <Fact name="Season">
               <Link
@@ -168,7 +236,18 @@ async function AnimeDetails({ params }: { params: Params }) {
             {anime.description}
           </p>
         )}
+
+        {userId && (
+          <Suspense fallback={null}>
+            <Friends userId={userId} animeId={anime.id} episodes={anime.episodes} />
+          </Suspense>
+        )}
       </div>
+      {!anime.isAdult && (
+        <Suspense fallback={null}>
+          <Similar animeId={anime.id} userId={userId ?? undefined} />
+        </Suspense>
+      )}
     </article>
   );
 }

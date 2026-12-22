@@ -7,6 +7,7 @@ import { ShowCard } from "@/components/anime/ShowCard";
 import { Empty } from "@/components/ui/Empty";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import { withNext } from "@/lib/next-path";
 import { getUserId } from "@/server/auth/session";
 import { formatScore } from "@/server/list/score";
 import { getProfileByUserId } from "@/server/profiles/service";
@@ -61,7 +62,7 @@ function ScoreTable({ name, shows, them }: { name: string; shows: ComparedShow[]
 
 async function Compare({ params }: { params: Params }) {
   const [{ username }, viewerId] = await Promise.all([params, getUserId()]);
-  if (!viewerId) redirect("/sign-in");
+  if (!viewerId) redirect(withNext("/sign-in", `/u/${encodeURIComponent(username)}/compare`));
   const db = getDb();
   if (!(await getProfileByUserId(db, viewerId))) redirect("/onboarding");
   const result = await compareWith(db, { username, viewerId });

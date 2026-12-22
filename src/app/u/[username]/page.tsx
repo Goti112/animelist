@@ -14,6 +14,7 @@ import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
 import type { ListStatus } from "@/db/schema";
 import { MAX_FAVORITES } from "@/lib/favorites";
+import { withNext } from "@/lib/next-path";
 import { isListStatus, STATUS_LABELS } from "@/lib/list-status";
 import { getUserId } from "@/server/auth/session";
 import { formatScore } from "@/server/list/score";
@@ -181,7 +182,10 @@ async function Profile({ params, searchParams }: Props) {
                 </Link>
               </>
             ) : (
-              <Link href="/sign-up" className="text-link text-sm">
+              <Link
+                href={withNext("/sign-up", `/u/${profile.username}`)}
+                className="text-link text-sm"
+              >
                 Sign up to follow and compare tastes
               </Link>
             )}

@@ -4,7 +4,7 @@ import { signUp, test, usernameOf } from "./sign-up";
 async function watchFrieren(page: Page) {
   await page.goto("/search?q=frieren");
   await page.getByRole("link", { name: /Frieren/ }).first().click();
-  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "Add to list", exact: true }).click();
   await page.getByRole("button", { name: "+1" }).click();
   await expect(page.getByLabel("Status")).toHaveValue("watching");
 }
@@ -29,6 +29,9 @@ test("find someone, follow them, see what they watch and compare", async ({ page
 
   await page.getByRole("region", { name: "Following" }).getByRole("link", { name }).click();
   await expect(page.getByText("1 follower ·")).toBeVisible();
+  await page.getByRole("listitem").getByRole("link", { name: /Frieren/ }).click();
+  await expect(page.getByRole("region", { name: "People you follow" })).toContainText(name);
+  await page.goBack();
   await page.getByRole("link", { name: "Compare tastes" }).click();
   await expect(page.getByText(/you have 0/)).toBeVisible();
 

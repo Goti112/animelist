@@ -7,9 +7,11 @@ import {
   getGenreShows,
   getGenres,
   getSeasonShows,
+  getSimilarShows,
+  nextEpisode,
   shiftSeason,
 } from "@/server/catalog/browse";
-import { addShow } from "../helpers/people";
+import { addPeople, addShow, list } from "../helpers/people";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const hours = (n: number) => new Date(NOW.getTime() + n * 3_600_000);
@@ -101,5 +103,59 @@ describe("genres", () => {
     expect(await getGenreShows(db, "hentai")).toBeNull();
     expect(await getGenreShows(db, "nope")).toBeNull();
     expect(await getGenreShows(db, "\0")).toBeNull();
+  });
+});
+
+describe("nextEpisode", () => {
+  const show = (inHours: number | null, extra = {}) => ({
+    nextAiringAt: inHours === null ? null : hours(inHours),
+    nextAiringEpisode: 5,
+    episodes: 12,
+    ...extra,
+  });
+
+  it("is the one announced, however far", () => {
+    expect(nextEpisode(show(24 * 40), NOW)).toEqual({ at: hours(24 * 40), episode: 5 });
+  });
+
+  it("is a week later once that one aired, unless it was the last or is long gone", () => {
+    expect(nextEpisode(show(-3), NOW)).toEqual({ at: hours(165), episode: 6 });
+    expect(nextEpisode(show(-3, { nextAiringEpisode: 12 }), NOW)).toBeNull();
+    expect(nextEpisode(show(-24 * 20), NOW)).toBeNull();
+    expect(nextEpisode(show(null), NOW)).toBeNull();
+  });
+});
+
+describe("getSimilarShows", () => {
+  it("weighs shared genres and how known a show is, leaving out what one has seen", async () => {
+    await addPeople(db, "me");
+    const [a, b, c] = await db
+      .insert(genres)
+      .values([{ name: "A" }, { name: "B" }, { name: "C" }])
+      .returning();
+    const add = async (title: string, tags: { id: number }[], extra: Partial<NewAnime> = {}) => {
+      const animeId = await addShow(db, title, extra);
+      await db.insert(animeGenres).values(tags.map(({ id }) => ({ animeId, genreId: id })));
+      return animeId;
+    };
+    const id = await add("This", [a, b]);
+    await add("One in common", [a], { popularity: 999 });
+    await add("Same, small", [a, b], { popularity: 1 });
+    await add("Same, big", [a, b], { popularity: 50 });
+    await add("Broader", [a, b, c], { popularity: 999 });
+    await add("Unrelated", [c], { popularity: 999 });
+    await add("Adult", [a, b], { isAdult: true });
+    await list(db, "me", await add("Mine", [a, b], { popularity: 500 }));
+
+    const similar = (userId?: string) => getSimilarShows(db, id, { userId, limit: 4 });
+    expect(titles(await similar("id-me"))).toEqual([
+      "Broader", "Same, big", "One in common", "Same, small",
+    ]);
+    expect(titles(await similar())[0]).toBe("Mine");
+
+    // One just added from here stays in view, marked as on the list.
+    const planned = await add("Planned", [a, b], { popularity: 400 });
+    await list(db, "me", planned, { status: "planning" });
+    expect(titles(await similar("id-me"))[0]).toBe("Planned");
   });
 });
