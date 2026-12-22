@@ -58,6 +58,7 @@ npm run dev
 | `BETTER_AUTH_URL` | yes | The app's public URL, e.g. `http://localhost:3000`. |
 | `CRON_SECRET` | yes | Random secret (16+ chars) the schedules send: `openssl rand -hex 24`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google`. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | Enable "Forgot your password?", by mail through [Resend](https://resend.com). The sender must be on a domain verified there. Without them the link is hidden. |
 | `MAL_CLIENT_ID` | no | Enables importing by MyAnimeList username; without it that option is hidden. Register an app at <https://myanimelist.net/apiconfig>. |
 | `ANILIST_MOCK` | no | `1` serves recorded AniList data instead of calling the API (used by e2e). |
 | `MAL_MOCK` | no | The same for MyAnimeList. |
@@ -95,7 +96,7 @@ npm run test:e2e
 
 ## Deployment
 
-Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally `MAL_CLIENT_ID` and the Google variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production **before** deploying code that needs them, over Neon's direct (unpooled) connection:
+Vercel project linked to this repository, with Neon added from the Vercel Marketplace (it sets `DATABASE_URL`). Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production URL) and `CRON_SECRET` in the project, and optionally `MAL_CLIENT_ID` and the Google and mail variables. Functions run in Frankfurt (`regions` in `vercel.json`); create the database in the same region. Apply migrations to production **before** deploying code that needs them, over Neon's direct (unpooled) connection:
 
 ```bash
 vercel env pull .env.production.local --environment production

@@ -1,5 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { openAccountMenu, signUp } from "./sign-up";
+import { readFile } from "node:fs/promises";
+import { expect } from "@playwright/test";
+import { OUTBOX } from "../../playwright.config";
+import { openAccountMenu, signUp, test } from "./sign-up";
 
 test("sign up, pick a username, see the list, sign out", async ({ page, context }) => {
   const id = Date.now();
@@ -81,4 +83,41 @@ test("signing in from the header, or with an ended session, comes back", async (
   await context.addCookies(cookies.map((cookie) => ({ ...cookie, value: "gone" })));
   await page.goto("/list?status=paused");
   await expect(page).toHaveURL("/sign-in?next=%2Flist%3Fstatus%3Dpaused");
+});
+
+test("a forgotten password can be replaced from a mail, once", async ({ page, newVisitor }) => {
+  const elsewhere = await newVisitor();
+  const email = await signUp(elsewhere);
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  const form = page.locator("main:visible");
+  await expect(page).toHaveURL("/forgot-password");
+  await form.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send me a link" }).click();
+  await expect(page.getByText("the link is on its way")).toBeVisible();
+
+  let link = "";
+  await expect(async () => {
+    const mails = (await readFile(OUTBOX, "utf8")).trim().split("\n").map((l) => JSON.parse(l));
+    link = /http\S+/.exec(mails.find((mail) => mail.to === email).text)![0];
+  }).toPass({ timeout: 10_000 });
+
+  await page.goto(link);
+  await page.getByLabel("New password").fill("a-brand-new-battery");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByText("Password changed")).toBeVisible();
+  // Whoever was in with the old one is out.
+  await elsewhere.goto("/list");
+  await expect(elsewhere).toHaveURL(/\/sign-in/);
+
+  await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password").fill("a-brand-new-battery");
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/list/);
+
+  await page.goto(link);
+  await page.getByLabel("New password").fill("one-more-battery");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByText("no longer works")).toBeVisible();
 });

@@ -1,0 +1,144 @@
+"use client";
+
+import Link from "next/link";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
+const TOO_MANY = "Too many tries. Wait a minute and try again.";
+
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
+      <h1 className="page-title">{title}</h1>
+      {children}
+    </main>
+  );
+}
+
+function Problem({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="text-sm font-medium text-danger">
+      {children}
+    </p>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const [state, setState] = useState<"idle" | "pending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const email = String(new FormData(e.currentTarget).get("email"));
+    setState("pending");
+    setError(null);
+    const result = await authClient.requestPasswordReset({ email }).catch(() => null);
+    if (result && !result.error) return setState("sent");
+    setError(
+      !result
+        ? OFFLINE
+        : result.error?.status === 429
+          ? TOO_MANY
+          : "Couldn't send the link. Please try again.",
+    );
+    setState("idle");
+  }
+
+  if (state === "sent") {
+    return (
+      <Page title="Look at your mail">
+        <p role="status">
+          If there is an account with that address, the link is on its way. It works for one hour.
+        </p>
+        <p className="text-sm text-muted">Nothing after a few minutes? Look in the spam folder.</p>
+      </Page>
+    );
+  }
+  return (
+    <Page title="Forgot your password?">
+      <p className="text-muted">We&apos;ll send you a link to choose a new one.</p>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Email
+          <input name="email" type="email" required autoComplete="email" className="field font-normal" />
+        </label>
+        {error && <Problem>{error}</Problem>}
+        <button disabled={state === "pending"} className="btn btn-primary">
+          Send me a link
+        </button>
+      </form>
+      <Link href="/sign-in" className="text-link w-fit text-sm">
+        Back to sign in
+      </Link>
+    </Page>
+  );
+}
+
+export function ResetPasswordForm() {
+  const [state, setState] = useState<"idle" | "pending" | "done">("idle");
+  const [error, setError] = useState<ReactNode>(null);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const newPassword = String(new FormData(e.currentTarget).get("password"));
+    const token = new URLSearchParams(window.location.search).get("token") ?? "";
+    setState("pending");
+    setError(null);
+    const result = await authClient.resetPassword({ newPassword, token }).catch(() => null);
+    if (result && !result.error) return setState("done");
+    setError(
+      !result ? (
+        OFFLINE
+      ) : result.error?.status === 429 ? (
+        TOO_MANY
+      ) : result.error?.code === "INVALID_TOKEN" ? (
+        <>
+          This link no longer works.{" "}
+          <Link href="/forgot-password" className="text-link">
+            Ask for another
+          </Link>
+        </>
+      ) : (
+        (result.error?.message ?? "Couldn't save the password. Please try again.")
+      ),
+    );
+    setState("idle");
+  }
+
+  if (state === "done") {
+    return (
+      <Page title="Password changed">
+        <p role="status">For safety, you have been signed out everywhere.</p>
+        <Link href="/sign-in" className="btn btn-primary">
+          Sign in
+        </Link>
+      </Page>
+    );
+  }
+  return (
+    <Page title="Choose a new password">
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          New password
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            aria-describedby="password-hint"
+            className="field font-normal"
+          />
+        </label>
+        <p id="password-hint" className="-mt-2 text-sm text-muted">
+          At least 8 characters.
+        </p>
+        {error && <Problem>{error}</Problem>}
+        <button disabled={state === "pending"} className="btn btn-primary">
+          Save password
+        </button>
+      </form>
+    </Page>
+  );
+}

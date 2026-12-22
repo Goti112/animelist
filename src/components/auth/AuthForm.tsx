@@ -19,7 +19,16 @@ const COPY = {
   },
 } as const;
 
-export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: boolean }) {
+export function AuthForm({
+  mode,
+  google,
+  reset = false,
+}: {
+  mode: keyof typeof COPY;
+  google: boolean;
+  /** Whether to offer a way back in to those who forgot their password. */
+  reset?: boolean;
+}) {
   const copy = COPY[mode];
   const isSignUp = mode === "sign-up";
   const next = useNextPath();
@@ -103,6 +112,11 @@ export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: bo
         >
           Continue with Google
         </button>
+      )}
+      {reset && (
+        <Link href="/forgot-password" className="text-link w-fit text-sm">
+          Forgot your password?
+        </Link>
       )}
       <p className="text-sm">
         {copy.other.text}{" "}

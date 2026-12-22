@@ -38,7 +38,8 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Las series parecidas se buscan entre las 2.000 más conocidas y esa lista se guarda una hora en la caché compartida.
 - Al importar, una fecha que dejaría el final antes del inicio no se guarda.
 - Si sacas de "Completed" una serie terminada otro día y la devuelves sin tocar los episodios, recupera su fecha de fin.
-- **Pendiente:** no hay recuperación de contraseña ni verificación de correo, porque falta un proveedor de envío.
+- Recuperar la contraseña está construido y oculto hasta que se configuren `RESEND_API_KEY` y `EMAIL_FROM`. El enlace dura una hora, sirve una vez, cierra las demás sesiones y como mucho se mandan tres por hora a cada persona. Elegí Resend porque basta una clave; cambiarlo es tocar solo `src/server/mail.ts`.
+- **Pendiente:** no se comprueba que el correo con el que alguien se registra sea suyo.
 
 ## Al publicar
 
