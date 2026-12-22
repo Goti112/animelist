@@ -23,6 +23,8 @@ async function run(
     if (!(await change(userId, username.data))) return { ok: false, error: "not_found" };
     revalidatePath("/feed");
     revalidatePath("/u/[username]", "page");
+    revalidatePath("/u/[username]/followers", "page");
+    revalidatePath("/u/[username]/following", "page");
     return { ok: true };
   } catch (error) {
     if (error instanceof UnauthorizedError) return { ok: false, error: "unauthorized" };

@@ -57,6 +57,42 @@ test("find someone, follow them, see what they watch and compare", async ({ page
   await expect(page.getByText("You don't follow anyone yet")).toBeVisible();
 });
 
+test("open the followers and following of a profile", async ({ page, newVisitor }) => {
+  const friend = await newVisitor();
+  const friendName = usernameOf(await signUp(friend));
+  const name = usernameOf(await signUp(page));
+  await page.goto(`/u/${friendName}`);
+  await page.getByRole("button", { name: `Follow ${friendName}` }).click();
+  await page.getByRole("link", { name: "1 follower", exact: true }).click();
+  await expect(page).toHaveURL(`/u/${friendName}/followers`);
+  await expect(page.getByRole("listitem")).toHaveText(`${name} · You`);
+
+  // Follow back from one's own followers; the other tab has it at once.
+  await friend.goto(`/u/${friendName}/followers`);
+  await friend.getByRole("button", { name: `Follow ${name}` }).click();
+  const tabs = friend.getByRole("navigation", { name: "People" });
+  await expect(tabs).toContainText("Following 1");
+  await tabs.getByRole("link", { name: /Following/ }).click();
+  await expect(friend.getByRole("listitem")).toContainText(name);
+
+  // Someone without an account sees the list and no buttons; private people are only counted.
+  const stranger = await newVisitor();
+  await stranger.goto(`/u/${friendName}/followers`);
+  await expect(stranger.getByRole("listitem")).toHaveText(name);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Make private" }).click();
+  await expect(page.getByRole("button", { name: "Make public" })).toBeVisible();
+  await stranger.reload();
+  await expect(stranger.getByText("And 1 private profile")).toBeVisible();
+  expect(await stranger.content()).not.toContain(name);
+  await stranger.goto(`/u/${name}/following`);
+  await expect(stranger.getByText("This profile is private")).toBeVisible();
+
+  await friend.goto(`/u/${friendName}/followers`);
+  await friend.getByRole("button", { name: `Remove ${name}` }).click();
+  await expect(friend.getByText("Nobody follows you yet")).toBeVisible();
+});
+
 test("change the username and password, download the list, delete the account", async ({ page }) => {
   const email = await signUp(page);
   const name = usernameOf(email);
