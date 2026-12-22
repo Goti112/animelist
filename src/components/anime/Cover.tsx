@@ -38,15 +38,16 @@ export function CoverFill({
       {url && (
         // eslint-disable-next-line @next/next/no-img-element -- next/image leaves srcSet out when unoptimized
         <img
-          src={url}
-          srcSet={small !== url ? `${small} 230w, ${url} 460w` : undefined}
-          sizes={sizes}
+          // `src` goes last: Safari starts on it as soon as it is set, whatever comes after.
           alt=""
-          width={230}
-          height={322}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
+          width={230}
+          height={322}
           className="size-full object-cover"
+          sizes={sizes}
+          srcSet={small !== url ? `${small} 230w, ${url} 460w` : undefined}
+          src={url}
         />
       )}
     </div>

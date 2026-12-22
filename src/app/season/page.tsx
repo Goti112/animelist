@@ -62,7 +62,7 @@ export default function SeasonPage() {
         <Suspense
           fallback={
             // As tall as the guide, or nearly: the season below must not jump.
-            <div className="min-h-dvh">
+            <div className="min-h-svh">
               <RowsSkeleton />
             </div>
           }
