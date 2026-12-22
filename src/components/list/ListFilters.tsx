@@ -43,7 +43,7 @@ export function ListFilters({
         aria-label="Filter by title"
         className="field field-sm min-w-0 flex-1 sm:w-56 sm:flex-none"
       />
-      <label className="flex items-center gap-2 text-sm text-muted">
+      <label className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
         Sort by
         <CommitSelect
           name="sort"

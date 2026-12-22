@@ -227,7 +227,7 @@ async function Profile({ params, searchParams }: Props) {
             {profile.latestYear && (
               <Link
                 href={`/u/${profile.username}/year/${profile.latestYear}`}
-                className="btn -mt-4 w-fit"
+                className="btn -mt-4 w-fit max-w-full whitespace-normal"
               >
                 {isOwner ? "Your" : `${profile.username}'s`} {profile.latestYear} in review
               </Link>
