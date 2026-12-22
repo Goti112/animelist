@@ -26,6 +26,11 @@ export async function mergeImportedEntry(
   // Reaching the last known episode completes the show.
   const status = episodes !== null && progress >= episodes ? "completed" : entry.status;
 
+  // Of two dates that contradict each other, the finish says more.
+  const { finishedAt } = entry;
+  const startedAt =
+    entry.startedAt && finishedAt && entry.startedAt > finishedAt ? null : entry.startedAt;
+
   const local = listEntries;
   const advances = sql`((excluded.status = 'completed' AND ${local.status} <> 'completed') OR excluded.progress > ${local.progress})`;
   const furthest = sql`GREATEST(excluded.progress, ${local.progress})`;
@@ -48,8 +53,8 @@ export async function mergeImportedEntry(
       status,
       progress,
       scoreX10: entry.scoreX10,
-      startedAt: entry.startedAt,
-      finishedAt: entry.finishedAt,
+      startedAt,
+      finishedAt,
     })
     .onConflictDoUpdate({
       target: [listEntries.userId, listEntries.animeId],

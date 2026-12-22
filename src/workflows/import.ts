@@ -1,7 +1,7 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { FatalError, getWorkflowMetadata } from "workflow";
 import { getDb } from "@/db/client";
-import { anime } from "@/db/schema";
+import { anime, user } from "@/db/schema";
 import type { AniListMedia } from "@/server/anilist/client";
 import { mapMedia } from "@/server/anilist/map";
 import { upsertAnime } from "@/server/catalog/service";
@@ -283,6 +283,9 @@ export async function mergeBatch(
 ): Promise<void> {
   "use step";
   await getDb().transaction(async (tx) => {
+    // Saving favourites and deleting the account lock the user first too: in another order,
+    // each could end up waiting for the other.
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
     const processed = await lockProgress(tx, jobId);
     if (processed === null) throw new FatalError(`Import ${jobId} is no longer active`);
     if (processed > done) return;

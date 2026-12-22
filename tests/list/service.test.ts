@@ -522,6 +522,23 @@ describe("leaving completed by mistake", () => {
     expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(OLD);
   });
 
+  it("survives a stop on the way back to watching", async () => {
+    const animeId = await given(12, finished);
+    await setStatus(db, "a", animeId, "paused");
+    await setStatus(db, "a", animeId, "watching");
+    expect(await setStatus(db, "a", animeId, "completed")).toMatchObject({
+      startedAt: null,
+      finishedAt: OLD,
+    });
+  });
+
+  it("is a new finish after watching more of a show of unknown length", async () => {
+    const animeId = await given(null, finished);
+    await setStatus(db, "a", animeId, "watching");
+    await incrementProgress(db, "a", animeId);
+    expect((await setStatus(db, "a", animeId, "completed"))?.finishedAt).toBe(TODAY);
+  });
+
   it("is a new finish once episodes were watched again", async () => {
     const animeId = await given(12, finished);
     await setStatus(db, "a", animeId, "watching");
