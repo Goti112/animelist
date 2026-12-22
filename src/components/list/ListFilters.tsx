@@ -1,7 +1,9 @@
 "use client";
 
 import Form from "next/form";
+import { useRouter } from "next/navigation";
 import { useRef } from "react";
+import { CommitSelect } from "@/components/ui/CommitSelect";
 import type { ListStatus } from "@/db/schema";
 import type { ListSort } from "@/server/list/service";
 
@@ -20,7 +22,13 @@ export function ListFilters({
   sort: ListSort;
   query: string;
 }) {
+  const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
+  /** With the title as typed so far, submitted or not. */
+  const href = (next: string) => {
+    const q = form.current ? String(new FormData(form.current).get("q")) : query;
+    return `/list?${new URLSearchParams({ status, q, sort: next })}`;
+  };
   return (
     <Form ref={form} action="/list" className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="status" value={status} />
@@ -34,10 +42,10 @@ export function ListFilters({
       />
       <label className="flex items-center gap-2 text-sm text-muted">
         Sort by
-        <select
+        <CommitSelect
           name="sort"
-          defaultValue={sort}
-          onChange={() => form.current?.requestSubmit()}
+          value={sort}
+          onCommit={(next) => router.push(href(next))}
           className="field field-sm text-ink"
         >
           {Object.entries(SORT_LABELS).map(([value, label]) => (
@@ -45,8 +53,11 @@ export function ListFilters({
               {label}
             </option>
           ))}
-        </select>
+        </CommitSelect>
       </label>
+      <noscript>
+        <button className="btn btn-sm">Apply</button>
+      </noscript>
     </Form>
   );
 }

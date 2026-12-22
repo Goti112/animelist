@@ -1,7 +1,14 @@
-import { expect, test } from "@playwright/test";
-import { signUp } from "./sign-up";
+import { expect, type Page } from "@playwright/test";
+import { signUp, test, usernameOf } from "./sign-up";
 
-test("share a profile, then make it private", async ({ page, browser }) => {
+/** The address of the picture shown when a profile's link is shared. */
+async function imageOf(page: Page, username: string) {
+  await page.goto(`/u/${username}`);
+  const url = await page.locator('meta[property="og:image"]').first().getAttribute("content");
+  return new URL(url!).pathname;
+}
+
+test("share a profile, then make it private", async ({ page, newVisitor }) => {
   await signUp(page);
   await page.goto("/import");
   await page.getByRole("tab", { name: "AniList" }).click();
@@ -34,7 +41,7 @@ test("share a profile, then make it private", async ({ page, browser }) => {
   await favorites.getByRole("button", { name: "Remove ONE PIECE from favourites" }).click();
   await expect(favorites.getByRole("listitem")).toHaveCount(1);
 
-  const visitor = await (await browser.newContext()).newPage();
+  const visitor = await newVisitor();
   await visitor.goto(url);
   await expect(visitor.getByRole("heading", { level: 1, name: /^@l\d+$/ })).toBeVisible();
   await expect(
@@ -48,12 +55,30 @@ test("share a profile, then make it private", async ({ page, browser }) => {
   await visitor.goto(`${url}?status=nope&page=abc&page=2`);
   await expect(visitorList.getByRole("listitem")).toHaveCount(2);
 
+  const picture = await visitor.request.get(await imageOf(visitor, url.split("/u/")[1]));
+  expect(picture.headers()).toMatchObject({
+    "content-type": "image/png",
+    "cache-control": "no-store",
+  });
+  expect((await picture.body()).length).toBeGreaterThan(5_000);
+
   await page.getByRole("button", { name: "Make private" }).click();
   await expect(page.getByRole("button", { name: "Make public" })).toBeVisible();
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await visitor.reload();
   await expect(visitor.getByText("This profile is private")).toBeVisible();
   expect(await visitor.content()).not.toMatch(/Frieren|ONE PIECE/);
+  // The preview of a private profile is the same picture for everyone.
+  const preview = async (name: string) =>
+    (await visitor.request.get(await imageOf(visitor, name))).body();
+  const username = url.split("/u/")[1];
+  const other = await newVisitor();
+  const otherName = usernameOf(await signUp(other));
+  await other.goto("/settings");
+  await other.getByRole("button", { name: "Make private" }).click();
+  await expect(other.getByRole("button", { name: "Make public" })).toBeVisible();
+  const mine = await preview(username);
+  expect(mine.equals(await preview(otherName))).toBe(true);
 });
 
 test("a profile that does not exist", async ({ page }) => {

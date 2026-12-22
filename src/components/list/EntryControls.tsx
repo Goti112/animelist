@@ -9,6 +9,7 @@ import {
   setScoreAction,
   setStatusAction,
 } from "@/app/list/actions";
+import { CommitSelect } from "@/components/ui/CommitSelect";
 import type { ListStatus } from "@/db/schema";
 import { LIST_STATUSES, STATUS_LABELS } from "@/lib/list-status";
 import { CATEGORY_LABELS, SCORE_CATEGORIES } from "@/lib/scores";
@@ -72,11 +73,11 @@ export function EntryControls({
           {rated > 0 && <span className="tabular-nums text-muted">{rated}/4</span>}
         </button>
         <span className="flex items-center gap-2 max-sm:w-full sm:ml-auto">
-          <select
+          <CommitSelect
             aria-label="Status"
             value={shown.status}
-            onChange={(e) => {
-              const status = e.target.value as ListStatus;
+            onCommit={(value) => {
+              const status = value as ListStatus;
               save(() => setStatusAction(animeId, status), () => apply({ type: "status", status }));
             }}
             className="field field-sm"
@@ -86,7 +87,7 @@ export function EntryControls({
                 {STATUS_LABELS[status]}
               </option>
             ))}
-          </select>
+          </CommitSelect>
           <ScorePicker
             scoreX10={shown.scoreX10}
             onChange={(score) =>
