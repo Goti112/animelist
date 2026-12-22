@@ -18,7 +18,7 @@ import {
   setTotal,
   type SkippedEntry,
 } from "@/server/import/jobs";
-import { mergeImportedEntry } from "@/server/import/merge";
+import { mergeImportedEntries, type MergeItem } from "@/server/import/merge";
 import {
   dedupeEntries,
   fromAniList,
@@ -131,11 +131,11 @@ const skip = (entry: ImportedEntry, reason: SkippedEntry["reason"]): SkippedEntr
 /**
  * Whether an error is about the data itself, so that trying again is no use and only that
  * entry should be skipped: a malformed entry, or a value Postgres rejects (SQLSTATE classes
- * 22 and 23). Anything else, such as a lost connection, must fail the step to be retried.
+ * 22 and 23, and 21 for the same show twice in one batch). Anything else, such as a lost connection, must fail the step to be retried.
  */
 function isBadData(error: unknown): boolean {
   for (let e = error; e instanceof Error; e = e.cause) {
-    if (e instanceof TypeError || /^2[23]/.test((e as { code?: string }).code ?? "")) return true;
+    if (e instanceof TypeError || /^2[123]/.test((e as { code?: string }).code ?? "")) return true;
   }
   return false;
 }
@@ -292,26 +292,32 @@ export async function mergeBatch(
 
     const counts = { added: 0, updated: 0, unchanged: 0 };
     const skipped: SkippedEntry[] = [];
+    const wanted: MergeItem[] = [];
     for (const item of items) {
-      if ("skipped" in item) {
-        skipped.push(item.skipped);
-        continue;
-      }
-      const { anime, entry } = item;
-      if (!anime) {
-        skipped.push(skip(entry, "not_on_anilist"));
-        continue;
-      }
-      try {
-        // Nested, so that an entry the database rejects does not undo the others.
-        const outcome = await tx.transaction((one) =>
-          mergeImportedEntry(one, userId, anime, entry),
-        );
-        counts[outcome]++;
-      } catch (error) {
-        if (!isBadData(error)) throw error;
-        console.error(`Import ${jobId} could not merge anime ${anime.id}`, error);
-        skipped.push(skip(entry, "failed"));
+      if ("skipped" in item) skipped.push(item.skipped);
+      else if (item.anime) wanted.push({ anime: item.anime, entry: item.entry });
+      else skipped.push(skip(item.entry, "not_on_anilist"));
+    }
+    // Nested, so that what the database rejects does not undo the rest.
+    const merge = async (some: MergeItem[]) => {
+      const merged = await tx.transaction((part) => mergeImportedEntries(part, userId, some));
+      counts.added += merged.added;
+      counts.updated += merged.updated;
+      counts.unchanged += merged.unchanged;
+    };
+    try {
+      await merge(wanted);
+    } catch (error) {
+      if (!isBadData(error)) throw error;
+      // One of them is to blame: one by one, only that one is left out.
+      for (const item of wanted) {
+        try {
+          await merge([item]);
+        } catch (error) {
+          if (!isBadData(error)) throw error;
+          console.error(`Import ${jobId} could not merge anime ${item.anime.id}`, error);
+          skipped.push(skip(item.entry, "failed"));
+        }
       }
     }
     await recordProgress(tx, jobId, { processed: items.length, ...counts, skipped });

@@ -1,24 +1,19 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { listEntries } from "@/db/schema";
+import { anime, listEntries } from "@/db/schema";
 import type { ImportedEntry } from "./normalize";
 
-export type MergeOutcome = "added" | "updated" | "unchanged";
+/** What an import calls a show of the catalog, and what it says about it. */
+export interface MergeItem {
+  anime: { id: number; episodes: number | null };
+  entry: ImportedEntry;
+}
+export type MergeCounts = Record<"added" | "updated" | "unchanged", number>;
 
 const MAX_PROGRESS = 100_000;
 
-/**
- * Merges one imported entry into the user's list: whichever is further along wins, and scores
- * and dates only fill gaps. A single statement evaluated against the locked row, so a change
- * the user makes at the same time is not lost.
- */
-export async function mergeImportedEntry(
-  db: Db,
-  userId: string,
-  anime: { id: number; episodes: number | null },
-  entry: ImportedEntry,
-): Promise<MergeOutcome> {
-  const episodes = anime.episodes || null;
+function rowOf(userId: string, { anime: show, entry }: MergeItem) {
+  const episodes = show.episodes || null;
   const progress =
     entry.status === "completed" && episodes !== null
       ? episodes
@@ -27,14 +22,29 @@ export async function mergeImportedEntry(
   const status = episodes !== null && progress >= episodes ? "completed" : entry.status;
 
   // Of two dates that contradict each other, the finish says more.
-  const { finishedAt } = entry;
+  const { finishedAt, scoreX10 } = entry;
   const startedAt =
     entry.startedAt && finishedAt && entry.startedAt > finishedAt ? null : entry.startedAt;
+  return { userId, animeId: show.id, status, progress, scoreX10, startedAt, finishedAt };
+}
 
+/**
+ * Merges imported entries, each of a different show, into the user's list: whichever is
+ * further along wins, and scores and dates only fill gaps. A single statement evaluated
+ * against the locked rows, so a change the user makes at the same time is not lost, and one
+ * trip to the database however many there are. One entry it rejects undoes them all.
+ */
+export async function mergeImportedEntries(
+  db: Db,
+  userId: string,
+  items: MergeItem[],
+): Promise<MergeCounts> {
+  if (!items.length) return { added: 0, updated: 0, unchanged: 0 };
   const local = listEntries;
   const advances = sql`((excluded.status = 'completed' AND ${local.status} <> 'completed') OR excluded.progress > ${local.progress})`;
+  const episodes = sql`(SELECT NULLIF(${anime.episodes}, 0) FROM ${anime} WHERE ${anime.id} = excluded.anime_id)`;
   const furthest = sql`GREATEST(excluded.progress, ${local.progress})`;
-  const nextStatus = sql`CASE WHEN ${furthest} >= ${episodes}::int THEN 'completed' ELSE excluded.status END`;
+  const nextStatus = sql`CASE WHEN ${furthest} >= ${episodes} THEN 'completed' ELSE excluded.status END`;
   const mergedStatus = sql`CASE WHEN ${advances} THEN ${nextStatus} ELSE ${local.status} END`;
   // A date that would put the end before the start is left out.
   const fillsStart = sql`(${local.startedAt} IS NULL AND excluded.started_at <= COALESCE(${local.finishedAt}, 'infinity'::date))`;
@@ -45,17 +55,9 @@ export async function mergeImportedEntry(
     OR ${fillsFinish}
   )`;
 
-  const [row] = await db
+  const rows = await db
     .insert(listEntries)
-    .values({
-      userId,
-      animeId: anime.id,
-      status,
-      progress,
-      scoreX10: entry.scoreX10,
-      startedAt,
-      finishedAt,
-    })
+    .values(items.map((item) => rowOf(userId, item)))
     .onConflictDoUpdate({
       target: [listEntries.userId, listEntries.animeId],
       set: {
@@ -76,6 +78,6 @@ export async function mergeImportedEntry(
     // xmax is 0 only on a row this statement inserted.
     .returning({ inserted: sql<boolean>`(xmax = 0)` });
 
-  if (!row) return "unchanged";
-  return row.inserted ? "added" : "updated";
+  const added = rows.filter((row) => row.inserted).length;
+  return { added, updated: rows.length - added, unchanged: items.length - rows.length };
 }
