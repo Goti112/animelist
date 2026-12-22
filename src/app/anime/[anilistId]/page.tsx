@@ -32,6 +32,7 @@ const findAnime = cache(async (anilistId: string) =>
 );
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  await connection();
   const anime = await findAnime((await params).anilistId);
   if (!anime) return {};
   const description = anime.description?.slice(0, 160);
