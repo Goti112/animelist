@@ -64,6 +64,13 @@
       "when": 1797908706660,
       "tag": "0008_tiny_wonder_man",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797948292575,
+      "tag": "0009_sticky_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

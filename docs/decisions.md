@@ -43,18 +43,19 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Lo que alguien elija antes de que la página termine de cargar vuelve a su valor guardado, en vez de quedarse como si se hubiera guardado.
 - Cada perfil tiene un resumen por año (`/u/nombre/year/2026`): lo terminado, las horas, lo mejor puntuado, el mes más activo y los géneros. Cuenta por la fecha de fin, así que lo importado sin fecha no sale. Sigue la privacidad del perfil.
 - La web se puede instalar en el móvil o el ordenador como una aplicación. No funciona sin conexión: guardar cambios a ciegas y mezclarlos después daría más problemas que ventajas.
+- La migración 0009 añade índices para buscar por título, por género y por serie. Activa la extensión `pg_trgm` de Postgres. Probado con 22.500 series y 513.000 entradas: el buscador y las fichas tardan la mitad o menos.
 - Los intentos de entrar, registrarse y pedir contraseña se cuentan en la base de datos, para que el límite valga en todos los servidores.
 - **Pendiente:** antes de invitar a mucha gente con el correo activado, conviene un tope diario de envíos (Resend ya trae el suyo en el plan gratuito).
 - **Pendiente:** no se comprueba que el correo con el que alguien se registra sea suyo.
 
 ## Al publicar
 
-1. Aplicar las migraciones 0003 a 0008 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
+1. Aplicar las migraciones 0003 a 0009 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
 2. Fusionar y esperar al despliegue.
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.
 4. Recomendable: en el cortafuegos de Vercel, limitar las peticiones a rutas que contengan `/opengraph-image`. Cada una dibuja la imagen de nuevo, porque guardarla la dejaría visible después de hacer privado el perfil.
 5. Buscar en los registros «Rate limiting could not determine a client IP». Si aparece, todos comparten el mismo límite de intentos: hay que fijar `advanced.ipAddress.ipAddressHeaders` en `src/server/auth/auth.ts`.
 
-Si algo va mal, basta con volver al despliegue anterior en Vercel: la versión `a128c6f` pasa sus pruebas de navegador con las migraciones 0003 a 0008 ya aplicadas, así que la base de datos no se toca. Después de volver atrás, Vercel deja de publicar solo lo que llega a `main` hasta que se deshace la vuelta o se promociona un despliegue.
+Si algo va mal, basta con volver al despliegue anterior en Vercel: la versión `a128c6f` pasa sus pruebas de navegador con las migraciones 0003 a 0009 ya aplicadas, así que la base de datos no se toca. Después de volver atrás, Vercel deja de publicar solo lo que llega a `main` hasta que se deshace la vuelta o se promociona un despliegue.
 
 Al añadir después las claves de correo, Google o MyAnimeList en Vercel hay que volver a desplegar: parte de las páginas se prepara al compilar.
