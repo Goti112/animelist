@@ -20,7 +20,7 @@ export function FeedItems({ items, now }: { items: FeedItem[]; now: Date }) {
         <li key={item.id} className="flex items-center gap-4 py-3">
           <Cover url={item.anime.coverUrl} width={44} />
           <div className="min-w-0">
-            <p className="leading-snug">
+            <p className="leading-snug wrap-anywhere">
               <Link href={`/u/${item.username}`} className="font-semibold hover:underline">
                 {item.username}
               </Link>{" "}

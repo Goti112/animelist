@@ -40,7 +40,7 @@ async function Feed({ searchParams }: { searchParams: SearchParams }) {
   const people = found.filter((person) => person.username !== profile.username);
 
   return (
-    <div className="grid gap-10 md:grid-cols-[1fr_18rem]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 md:grid-cols-[minmax(0,1fr)_18rem]">
       <section aria-label="Activity" className="min-w-0">
         {feed.items.length ? (
           <FeedItems items={feed.items} now={new Date()} />

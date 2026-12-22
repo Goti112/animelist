@@ -26,7 +26,12 @@ import {
   type ImportedEntry,
   type MalApiListItem,
 } from "@/server/import/normalize";
-import { getMalClient, MalListPrivateError, MalUserNotFoundError } from "@/server/mal/client";
+import {
+  getMalClient,
+  MalListPrivateError,
+  MalRejectedError,
+  MalUserNotFoundError,
+} from "@/server/mal/client";
 import { waitForAniListSlot, withAniList } from "./anilist-budget";
 import { OUTAGE_RETRIES, retryOutage } from "./retry";
 
@@ -141,7 +146,7 @@ function isBadData(error: unknown): boolean {
   return false;
 }
 
-const DEFINITIVE_CODES = ["user_not_found", "list_private"] as const;
+const DEFINITIVE_CODES = ["user_not_found", "list_private", "source_rejected"] as const;
 /** `RetryableError` is AniList's rate limit outlasting every retry. */
 const OUTAGES = ["AniListUnavailableError", "MalUnavailableError", "RetryableError"];
 
@@ -194,6 +199,10 @@ async function fetchMalList(username: string): Promise<SourceList> {
   } catch (error) {
     if (error instanceof MalUserNotFoundError) throw new FatalError("user_not_found");
     if (error instanceof MalListPrivateError) throw new FatalError("list_private");
+    if (error instanceof MalRejectedError) {
+      console.error("Check MAL_CLIENT_ID", error);
+      throw new FatalError("source_rejected");
+    }
     throw retryOutage(error);
   }
   const entries: ImportedEntry[] = [];

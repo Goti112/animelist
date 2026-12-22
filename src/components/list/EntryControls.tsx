@@ -88,7 +88,7 @@ export function EntryControls({
           More scores
           {rated > 0 && <span className="tabular-nums text-muted">{rated}/4</span>}
         </button>
-        <span className="flex items-center gap-2 max-sm:w-full sm:ml-auto">
+        <span className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap sm:ml-auto">
           <CommitSelect
             aria-label="Status"
             value={shown.status}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { GenreLinks } from "@/components/anime/GenreLinks";
 import { ShowGrid } from "@/components/anime/ShowGrid";
@@ -13,12 +14,14 @@ type Props = PageProps<"/genre/[slug]">;
 const listGenres = cache(() => getGenres(getDb()));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const genre = (await listGenres()).find((g) => g.slug === slug);
   return genre ? { title: `${genre.name} anime` } : {};
 }
 
 async function GenreShows({ params, searchParams }: Props) {
+  await connection();
   const [{ slug }, { page }] = await Promise.all([params, searchParams]);
   const [found, genres] = await Promise.all([
     getGenreShows(getDb(), slug, { page: Number(page ?? 1) }),

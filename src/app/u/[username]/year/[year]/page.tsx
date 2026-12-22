@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { ShowCard } from "@/components/anime/ShowCard";
 import { Bars, Columns, Figure, watchingTime } from "@/components/profile/Stats";
@@ -34,6 +35,7 @@ const number = new Intl.NumberFormat("en");
 const findProfile = cache((username: string) => getProfileByUsername(getDb(), username));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
   const { username, year } = await params;
   const profile = await findProfile(username);
   if (!profile || !parseYear(year)) return {};
@@ -45,6 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 async function Year({ params }: Pick<Props, "params">) {
+  await connection();
   const [{ username, year: text }, viewerId] = await Promise.all([params, getUserId()]);
   const year = parseYear(text);
   if (!year) notFound();

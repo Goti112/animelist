@@ -62,7 +62,7 @@ export function AccountMenu({ username }: { username: string | null }) {
         aria-expanded={open}
         aria-controls="account-menu"
         onClick={() => setOpen(!open)}
-        className="btn btn-sm max-w-44"
+        className="btn btn-sm max-w-[min(11rem,100vw-2rem)]"
       >
         <Icon name="user" size={16} />
         <span className="truncate">{username ?? "Account"}</span>

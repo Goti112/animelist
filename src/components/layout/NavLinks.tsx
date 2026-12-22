@@ -40,7 +40,7 @@ export function BottomTabs() {
           aria-current={isCurrent(href) ? "page" : undefined}
           className="group flex flex-col items-center gap-0.5 py-1.5 text-xs font-medium text-muted aria-[current=page]:text-ink"
         >
-          <span className="rounded-full px-4 py-0.5 group-aria-[current=page]:bg-mark group-aria-[current=page]:text-on-mark">
+          <span className="max-w-full rounded-full px-4 py-0.5 group-aria-[current=page]:bg-mark group-aria-[current=page]:text-on-mark">
             <Icon name={icon} />
           </span>
           {label}

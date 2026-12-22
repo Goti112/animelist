@@ -24,3 +24,22 @@ export function authProblem(
   // The server's own messages are not worded for people.
   return known[error.code ?? ""] ?? PROBLEMS[error.code ?? ""] ?? otherwise;
 }
+
+const GOOGLE_PROBLEMS = new Map([
+  ["access_denied", "You left Google before finishing."],
+  [
+    "account_not_linked",
+    "There is already an account with that email. Sign in with its password, then connect Google in Settings.",
+  ],
+  ["email_does_not_match", "That Google account has a different email from this account."],
+  [
+    "account_already_linked_to_different_user",
+    "That Google account already belongs to somebody here.",
+  ],
+]);
+
+/** What to tell somebody Google sent back with an `error` in the address; null without one. */
+export function googleProblem(search: string): string | null {
+  const code = new URLSearchParams(search).get("error");
+  return code && (GOOGLE_PROBLEMS.get(code) ?? "That didn't work with Google. Please try again.");
+}

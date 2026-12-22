@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { Cover, CoverFill, displayTitle } from "@/components/anime/Cover";
 import { StatusTabs } from "@/components/list/StatusTabs";
@@ -27,6 +28,7 @@ type Visible = Extract<ProfilePage, { kind: "visible" }>;
 const findProfile = cache((username: string) => getProfileByUsername(getDb(), username));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
   const profile = await findProfile((await params).username);
   if (!profile) return {};
   if (!profile.isPublic) return { title: profile.username, robots: { index: false } };
@@ -142,6 +144,7 @@ function ShowList({ profile }: { profile: Visible }) {
 }
 
 async function Profile({ params, searchParams }: Props) {
+  await connection();
   const [{ username }, query, viewerId] = await Promise.all([params, searchParams, getUserId()]);
   const profile = await getProfilePage(getDb(), {
     username,
@@ -224,7 +227,7 @@ async function Profile({ params, searchParams }: Props) {
             {profile.latestYear && (
               <Link
                 href={`/u/${profile.username}/year/${profile.latestYear}`}
-                className="btn -mt-4 w-fit"
+                className="btn -mt-4 w-fit max-w-full whitespace-normal"
               >
                 {isOwner ? "Your" : `${profile.username}'s`} {profile.latestYear} in review
               </Link>
