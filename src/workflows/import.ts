@@ -131,7 +131,8 @@ const skip = (entry: ImportedEntry, reason: SkippedEntry["reason"]): SkippedEntr
 /**
  * Whether an error is about the data itself, so that trying again is no use and only that
  * entry should be skipped: a malformed entry, or a value Postgres rejects (SQLSTATE classes
- * 22 and 23, and 21 for the same show twice in one batch). Anything else, such as a lost connection, must fail the step to be retried.
+ * 22 and 23, and 21 for the same show twice in one batch). Anything else, such as a lost
+ * connection, must fail the step to be retried.
  */
 function isBadData(error: unknown): boolean {
   for (let e = error; e instanceof Error; e = e.cause) {
@@ -310,6 +311,7 @@ export async function mergeBatch(
     } catch (error) {
       if (!isBadData(error)) throw error;
       // One of them is to blame: one by one, only that one is left out.
+      console.warn(`Import ${jobId} goes one by one for a batch`, error);
       for (const item of wanted) {
         try {
           await merge([item]);

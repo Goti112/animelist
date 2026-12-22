@@ -40,6 +40,7 @@ describe("mergeBatch", () => {
     const created = await createImportJob(db, "a", { source: "mal" });
     const animeId = await addAnime(db, 12);
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     await mergeBatch(created.job.id, "a", [
       { anime: { id: animeId, episodes: 12 }, entry: entry(1) },
       { anime: null, entry: entry(2) },
@@ -71,6 +72,7 @@ describe("mergeBatch, when something goes wrong", () => {
   const jobOf = async () => (await createImportJob(db, "a", { source: "mal" })).job.id;
 
   it("keeps the first of two entries for the same show, and everything else", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const jobId = await jobOf();
     const [first, second] = await batchOf(2);
     await mergeBatch(jobId, "a", [first, { ...first, entry: entry(9) }, second], 0);
