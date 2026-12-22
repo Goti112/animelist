@@ -67,7 +67,7 @@ export function AuthForm({
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
       <h1 className="page-title">{copy.title}</h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Email
           <input name="email" type="email" required autoComplete="email" className="field font-normal" />

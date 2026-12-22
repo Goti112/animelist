@@ -61,7 +61,7 @@ export function ForgotPasswordForm() {
   return (
     <Page title="Forgot your password?">
       <p className="text-muted">We&apos;ll send you a link to choose a new one.</p>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Email
           <input name="email" type="email" required autoComplete="email" className="field font-normal" />
@@ -152,7 +152,7 @@ export function ResetPasswordForm() {
   }
   return (
     <Page title="Choose a new password">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           New password
           <input

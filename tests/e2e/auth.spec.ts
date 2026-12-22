@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import { OUTBOX } from "../../playwright.config";
-import { openAccountMenu, signUp, test } from "./sign-up";
+import { asOwnVisitor, openAccountMenu, signUp, test } from "./sign-up";
 
 test("sign up, pick a username, see the list, sign out", async ({ page, context }) => {
   const id = Date.now();
@@ -37,6 +37,7 @@ test("sign up, pick a username, see the list, sign out", async ({ page, context 
 });
 
 test("signing up from a show comes back to it", async ({ page }) => {
+  await asOwnVisitor(page);
   await page.goto("/search?q=frieren");
   await page.getByRole("link", { name: /Frieren/ }).first().click();
   await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
@@ -45,7 +46,7 @@ test("signing up from a show comes back to it", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-up\?next=/);
   // The page before stays in the document, hidden.
   const form = page.locator("main:visible");
-  const id = Date.now();
+  const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   await form.getByLabel("Email").fill(`back${id}@test.dev`);
   await form.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Sign up" }).click();
@@ -86,6 +87,7 @@ test("signing in from the header, or with an ended session, comes back", async (
 });
 
 test("a forgotten password can be replaced from a mail, once", async ({ page, newVisitor }) => {
+  await asOwnVisitor(page);
   const elsewhere = await newVisitor();
   const email = await signUp(elsewhere);
   await page.goto("/sign-in");
@@ -112,6 +114,10 @@ test("a forgotten password can be replaced from a mail, once", async ({ page, ne
   await expect(elsewhere).toHaveURL(/\/sign-in/);
 
   await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/sign-in");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
+  await page.goForward();
   await form.getByLabel("Email").fill(email);
   await form.getByLabel("Password").fill("a-brand-new-battery");
   await form.getByRole("button", { name: "Sign in" }).click();
@@ -123,4 +129,21 @@ test("a forgotten password can be replaced from a mail, once", async ({ page, ne
   await page.getByLabel("New password").fill("one-more-battery");
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(page.getByText("no longer works")).toBeVisible();
+});
+
+test.describe("before the scripts load", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const path of ["/sign-in", "/sign-up", "/reset-password"]) {
+    test(`${path} never puts the password in the address`, async ({ page }) => {
+      await page.goto(path);
+      const form = page.locator("main form");
+      const email = form.getByLabel("Email");
+      if (await email.count()) await email.fill("early@test.dev");
+      await form.locator("input[type=password]").fill("correct-horse-battery");
+      await form.getByRole("button").last().click();
+      await page.waitForLoadState();
+      expect(page.url()).not.toContain("correct-horse");
+    });
+  }
 });
