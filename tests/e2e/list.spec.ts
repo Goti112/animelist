@@ -19,7 +19,7 @@ async function saved(page: Page, act: () => Promise<unknown>) {
 test("search, add, track and rate a show", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "frieren", /Frieren/);
-  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "Add to list", exact: true }).click();
   await expect(page.getByLabel("Status")).toHaveValue("planning");
 
   await page.goto("/list");
@@ -41,7 +41,7 @@ test("search, add, track and rate a show", async ({ page }) => {
 test("quick taps on +1 all count", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "one piece", /ONE PIECE/);
-  await saved(page, () => page.getByRole("button", { name: "Add to list" }).click());
+  await saved(page, () => page.getByRole("button", { name: "Add to list", exact: true }).click());
   const plusOne = page.getByRole("button", { name: "+1" });
   // Taps are sent one after another, and a full page load drops those still waiting.
   let answered = 0;
@@ -63,7 +63,7 @@ test("quick taps on +1 all count", async ({ page }) => {
 test("a failed save goes back and says so", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "frieren", /Frieren/);
-  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "Add to list", exact: true }).click();
   await expect(page.getByText("0 / 28")).toBeVisible();
 
   await page.route("**/*", (route) =>
@@ -77,7 +77,7 @@ test("a failed save goes back and says so", async ({ page }) => {
 test("visitors can look but not add", async ({ page }) => {
   await openFromSearch(page, "frieren", /Frieren/);
   await expect(page.getByText("MADHOUSE")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add to list" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add to list", exact: true })).toHaveCount(0);
   await page.goto("/anime/999999999");
   await expect(page.getByText("This page could not be found")).toBeVisible();
 });
@@ -85,7 +85,7 @@ test("visitors can look but not add", async ({ page }) => {
 test("jump to an episode, go back, and rate each part", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "frieren", /Frieren/);
-  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "Add to list", exact: true }).click();
   await page.getByRole("button", { name: "0 / 28" }).click();
   await saved(page, async () => {
     await page.getByLabel("Episodes watched").fill("28");
@@ -109,7 +109,7 @@ test("jump to an episode, go back, and rate each part", async ({ page }) => {
 
   await page.getByRole("button", { name: "Remove from my list" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Add to list" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to list", exact: true })).toBeVisible();
 });
 
 test("the search box keeps what was typed and follows the address", async ({ page }) => {
@@ -133,7 +133,7 @@ test("the search box keeps what was typed and follows the address", async ({ pag
 test("choosing with the keyboard saves only the final option", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "frieren", /Frieren/);
-  await saved(page, () => page.getByRole("button", { name: "Add to list" }).click());
+  await saved(page, () => page.getByRole("button", { name: "Add to list", exact: true }).click());
   await saved(page, () => page.getByRole("button", { name: "+1" }).click());
   const status = page.getByLabel("Status");
   await expect(status).toHaveValue("watching");
@@ -169,7 +169,7 @@ test("choosing with the keyboard saves only the final option", async ({ page }) 
 test("correct the dates of a show, and browse its genre", async ({ page }) => {
   await signUp(page);
   await openFromSearch(page, "frieren", /Frieren/);
-  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "Add to list", exact: true }).click();
   await page.getByLabel("Finished").fill("2026-02-01");
   await saved(page, () => page.getByLabel("Finished").blur());
   await page.getByLabel("Started").fill("2026-01-05");

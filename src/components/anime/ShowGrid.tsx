@@ -4,6 +4,7 @@ import type { Anime } from "@/db/schema";
 import { formatLabel } from "@/lib/season";
 import { getUserId } from "@/server/auth/session";
 import { getEntriesFor } from "@/server/list/service";
+import { displayTitle } from "./Cover";
 import { ShowCard } from "./ShowCard";
 
 /** Shows with their year, and for someone signed in a button to add each. */
@@ -32,7 +33,11 @@ export async function ShowGrid({
                 .join(" · ")}
             </span>
             {userId &&
-              (entries.has(show.id) ? <OnYourList /> : <AddToListButton animeId={show.id} />)}
+              (entries.has(show.id) ? (
+                <OnYourList />
+              ) : (
+                <AddToListButton animeId={show.id} title={displayTitle(show)} />
+              ))}
           </ShowCard>
         </li>
       ))}

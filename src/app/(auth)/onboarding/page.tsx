@@ -1,10 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { useNextPath } from "@/components/auth/useNextPath";
+import { withNext } from "@/lib/next-path";
 import { chooseUsername } from "./actions";
 
 export default function OnboardingPage() {
   const [error, action, pending] = useActionState(chooseUsername, null);
+  const next = useNextPath();
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -12,6 +15,7 @@ export default function OnboardingPage() {
         <p className="text-muted">It will be the address of your profile.</p>
       </div>
       <form action={action} className="flex flex-col gap-4">
+        <input type="hidden" name="search" value={withNext("", next)} />
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Username
           <input

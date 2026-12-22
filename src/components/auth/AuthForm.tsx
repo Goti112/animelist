@@ -3,18 +3,18 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { withNext } from "@/lib/next-path";
+import { useNextPath } from "./useNextPath";
 
 const COPY = {
   "sign-in": {
     title: "Sign in",
     submit: "Sign in",
-    next: "/list",
     other: { text: "New here?", href: "/sign-up", label: "Create an account" },
   },
   "sign-up": {
     title: "Create your account",
     submit: "Sign up",
-    next: "/onboarding",
     other: { text: "Already have an account?", href: "/sign-in", label: "Sign in" },
   },
 } as const;
@@ -22,6 +22,7 @@ const COPY = {
 export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: boolean }) {
   const copy = COPY[mode];
   const isSignUp = mode === "sign-up";
+  const next = useNextPath();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -51,8 +52,7 @@ export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: bo
       return;
     }
     // A full page load: links prefetched while signed out are cached as redirects to sign-in.
-     
-    window.location.assign(copy.next);
+    window.location.assign(isSignUp ? withNext("/onboarding", next) : (next ?? "/list"));
   }
 
   return (
@@ -92,7 +92,7 @@ export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: bo
       {google && (
         <button
           type="button"
-          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/list" })}
+          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: next ?? "/list" })}
           className="btn"
         >
           Continue with Google
@@ -100,7 +100,7 @@ export function AuthForm({ mode, google }: { mode: keyof typeof COPY; google: bo
       )}
       <p className="text-sm">
         {copy.other.text}{" "}
-        <Link href={copy.other.href} className="text-link font-semibold">
+        <Link href={withNext(copy.other.href, next)} className="text-link font-semibold">
           {copy.other.label}
         </Link>
       </p>

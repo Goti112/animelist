@@ -33,6 +33,8 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Con el teclado, los desplegables guardan al pulsar Enter o al salir, no en cada opción por la que pasas. Escape deshace.
 - Al compartir el enlace de un perfil sale una imagen con sus favoritos y cifras, siempre como la vería un visitante. La de un perfil privado no dice nada de su dueño. Los perfiles no se incluyen en el mapa del sitio.
 - Se puede explorar por género desde Buscar y desde cada ficha. Las fechas de inicio y fin se ven y se corrigen en la ficha.
+- La ficha enseña cuándo sale el próximo episodio, qué piensa del anime la gente que sigues (solo perfiles públicos) y series parecidas por género, sin las que ya has empezado.
+- Entrar o registrarse desde una página devuelve a ella. Cerrar la pestaña con cambios sin guardar avisa antes.
 - Al importar, una fecha que dejaría el final antes del inicio no se guarda.
 - Si sacas de "Completed" una serie terminada otro día y la devuelves sin tocar los episodios, recupera su fecha de fin.
 - **Pendiente:** no hay recuperación de contraseña ni verificación de correo, porque falta un proveedor de envío.

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { addToListAction } from "@/app/list/actions";
 import { ErrorToast, useSave } from "./useSave";
 
-export function AddToListButton({ animeId }: { animeId: number }) {
+/** `title` tells one button from the next when there are several on the page. */
+export function AddToListButton({ animeId, title }: { animeId: number; title?: string }) {
   const [added, setAdded] = useState(false);
   const { save, pending, error } = useSave();
 
@@ -24,6 +25,7 @@ export function AddToListButton({ animeId }: { animeId: number }) {
         className="btn btn-sm w-fit"
       >
         {pending ? "Adding…" : "Add to list"}
+        {title && <span className="sr-only">: {title}</span>}
       </button>
       <ErrorToast message={error} />
     </>
