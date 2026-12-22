@@ -35,3 +35,17 @@ export async function getProfileByUsername(db: Db, username: string) {
     .where(eq(profiles.username, username.trim().toLowerCase()));
   return row ?? null;
 }
+
+/** False when the user has no profile yet. */
+export async function setProfileVisibility(
+  db: Db,
+  userId: string,
+  isPublic: boolean,
+): Promise<boolean> {
+  const updated = await db
+    .update(profiles)
+    .set({ isPublic })
+    .where(eq(profiles.userId, userId))
+    .returning({ userId: profiles.userId });
+  return updated.length > 0;
+}
