@@ -50,6 +50,16 @@ export const GET_SEASON = /* GraphQL */ `
   ${MEDIA_FIELDS}
 `;
 
+export const GET_RELEASING = /* GraphQL */ `
+  query ($page: Int) {
+    Page(page: $page, perPage: 50) {
+      pageInfo { hasNextPage }
+      media(status: RELEASING, type: ANIME, isAdult: false, sort: ID) { ...MediaFields }
+    }
+  }
+  ${MEDIA_FIELDS}
+`;
+
 export const USER_LIST = /* GraphQL */ `
   query ($userName: String, $chunk: Int, $perChunk: Int) {
     MediaListCollection(userName: $userName, type: ANIME, chunk: $chunk, perChunk: $perChunk) {
