@@ -5,6 +5,7 @@ import { clampPage } from "@/server/list/service";
 import { getFollowCounts, isFollowing } from "@/server/social/follows";
 import { getProfileByUsername } from "./service";
 import { getProfileStats, type ProfileStats, visibleEntries } from "./stats";
+import { getYears } from "./year";
 
 const PAGE_SIZE = 50;
 
@@ -47,6 +48,8 @@ export type ProfilePage =
       isFollowed: boolean;
       favorites: ProfileEntry[];
       stats: ProfileStats;
+      /** The last year with something finished, null if there is none. */
+      latestYear: number | null;
       list: { entries: ProfileEntry[]; status: ListStatus | null; page: number; pageCount: number };
     };
 
@@ -74,7 +77,7 @@ export async function getProfilePage(
   if (!isPublic && !isOwner) return { kind: "private", username: profile.username };
 
   const visible = visibleEntries(userId, isOwner);
-  const [stats, favorites, adult, followCounts, isFollowed] = await Promise.all([
+  const [stats, favorites, adult, followCounts, isFollowed, years] = await Promise.all([
     getProfileStats(db, userId, { includeAdult: isOwner }),
     db
       .select(entryColumns)
@@ -92,6 +95,7 @@ export async function getProfilePage(
       : [],
     getFollowCounts(db, userId),
     viewerId !== null && !isOwner && isFollowing(db, viewerId, userId),
+    getYears(db, userId, { includeAdult: isOwner }),
   ]);
 
   const counts = stats.byStatus;
@@ -117,6 +121,7 @@ export async function getProfilePage(
     isFollowed,
     favorites,
     stats,
+    latestYear: years[0] ?? null,
     list: { entries, status: status ?? null, page: current, pageCount },
   };
 }

@@ -87,3 +87,39 @@ test("a profile that does not exist", async ({ page }) => {
   await page.goto("/u/nobody_here");
   await expect(page.getByText("This page could not be found")).toBeVisible();
 });
+
+test("the year in review counts what was finished, and visitors can see it", async ({
+  page,
+  newVisitor,
+}) => {
+  const username = usernameOf(await signUp(page));
+  await page.goto("/search?q=frieren");
+  await page.getByRole("link", { name: /Frieren/ }).first().click();
+  const answered = () => page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
+  let saved = answered();
+  await page.getByRole("button", { name: "Add to list", exact: true }).click();
+  await saved;
+  saved = answered();
+  await page.getByLabel("Status").selectOption("completed");
+  await saved;
+  saved = answered();
+  await page.getByLabel("Started").fill("2026-01-05");
+  await page.getByLabel("Started").blur();
+  await saved;
+  saved = answered();
+  await page.getByLabel("Finished").fill("2026-02-01");
+  await page.getByLabel("Finished").blur();
+  await saved;
+
+  await page.goto(`/u/${username}`);
+  await page.getByRole("link", { name: "Your 2026 in review" }).click();
+  await expect(page.getByRole("heading", { name: "Busiest in February" })).toBeVisible();
+
+  const visitor = await newVisitor();
+  await visitor.goto(`/u/${username}/year/2026`);
+  await expect(visitor.getByText("Shows finished", { exact: true })).toBeVisible();
+  await visitor.goto(`/u/${username}/year/2025`);
+  await expect(visitor.getByText("Nothing finished in 2025")).toBeVisible();
+  await visitor.goto(`/u/${username}/year/99999`);
+  await expect(visitor.getByText("This page could not be found")).toBeVisible();
+});
