@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useOptimistic, useState } from "react";
+import { useId, useState } from "react";
 import {
   incrementAction,
+  type ActionResult,
   type EntryDate,
   removeAction,
   setCategoryScoreAction,
@@ -17,7 +18,7 @@ import { LIST_STATUSES, STATUS_LABELS } from "@/lib/list-status";
 import { CATEGORY_LABELS, SCORE_CATEGORIES } from "@/lib/scores";
 import { DateField } from "./DateField";
 import { EpisodeStrip } from "./EpisodeStrip";
-import { applyChange, type EntryChange, type EntryState } from "./optimistic";
+import { applyChange, type EntryChange, type EntryState, toEntryState } from "./optimistic";
 import { ProgressField } from "./ProgressField";
 import { ScorePicker } from "./ScorePicker";
 import { ErrorToast, useSave } from "./useSave";
@@ -36,10 +37,21 @@ export function EntryControls({
   dates?: Record<EntryDate, string | null>;
   removable?: boolean;
 }) {
-  const [shown, apply] = useOptimistic(entry, (state, change: EntryChange) =>
-    applyChange(state, change, episodes),
-  );
   const { save, error } = useSave();
+  /** What the last save answered, which can come before the page has the new entry. */
+  const [answer, setAnswer] = useState<EntryState | null>(null);
+  const [unsaved, setUnsaved] = useState<EntryChange[]>([]);
+  const saved = answer && answer.savedAt >= entry.savedAt ? answer : entry;
+  const shown = unsaved.reduce((state, change) => applyChange(state, change, episodes), saved);
+
+  /** Shows `change` at once; if it cannot be saved, it goes away. */
+  async function commit(change: EntryChange, action: () => Promise<ActionResult>) {
+    setUnsaved((changes) => [...changes, change]);
+    const result = await save(action);
+    setUnsaved((changes) => changes.filter((one) => one !== change));
+    if (result?.ok && result.entry) setAnswer(toEntryState(result.entry));
+  }
+
   const [detailed, setDetailed] = useState(false);
   /** Null until asked for the first time, so that nothing takes the focus on load. */
   const [removing, setRemoving] = useState<boolean | null>(null);
@@ -54,7 +66,7 @@ export function EntryControls({
         <button
           type="button"
           disabled={finished}
-          onClick={() => save(() => incrementAction(animeId), () => apply({ type: "increment" }))}
+          onClick={() => commit({ type: "increment" }, () => incrementAction(animeId))}
           className="btn btn-mark btn-sm min-w-12"
         >
           +1
@@ -63,9 +75,7 @@ export function EntryControls({
           progress={shown.progress}
           episodes={episodes}
           onChange={(progress) =>
-            save(() => setProgressAction(animeId, progress), () =>
-              apply({ type: "progress", progress }),
-            )
+            commit({ type: "progress", progress }, () => setProgressAction(animeId, progress))
           }
         />
         <button
@@ -84,7 +94,7 @@ export function EntryControls({
             value={shown.status}
             onCommit={(value) => {
               const status = value as ListStatus;
-              save(() => setStatusAction(animeId, status), () => apply({ type: "status", status }));
+              commit({ type: "status", status }, () => setStatusAction(animeId, status));
             }}
             className="field field-sm"
           >
@@ -97,7 +107,7 @@ export function EntryControls({
           <ScorePicker
             scoreX10={shown.scoreX10}
             onChange={(score) =>
-              save(() => setScoreAction(animeId, score), () => apply({ type: "score", score }))
+              commit({ type: "score", score }, () => setScoreAction(animeId, score))
             }
           />
         </span>
@@ -113,8 +123,8 @@ export function EntryControls({
                 label={CATEGORY_LABELS[category]}
                 scoreX10={shown.categories[category]}
                 onChange={(score) =>
-                  save(() => setCategoryScoreAction(animeId, category, score), () =>
-                    apply({ type: "category", category, score }),
+                  commit({ type: "category", category, score }, () =>
+                    setCategoryScoreAction(animeId, category, score),
                   )
                 }
               />

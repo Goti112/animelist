@@ -6,6 +6,7 @@ const entry = (state: Partial<EntryState> = {}): EntryState => ({
   progress: 5,
   scoreX10: null,
   progressBeforeCompleted: null,
+  savedAt: 0,
   categories: { story: null, animation: null, music: null, characters: null },
   ...state,
 });

@@ -196,3 +196,31 @@ test("correct the dates of a show, and browse its genre", async ({ page }) => {
   expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await expect(page.getByText("This page could not be found")).toBeVisible();
 });
+
+test("a slow save holds nothing up: more taps count and other pages open", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "one piece", /ONE PIECE/);
+  await saved(page, () => page.getByRole("button", { name: "Add to list", exact: true }).click());
+  await page.route("**/anime/**", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 4000));
+    await route.continue().catch(() => {});
+  });
+  const plusOne = page.getByRole("button", { name: "+1" });
+  await plusOne.click();
+  await plusOne.click();
+  await expect(page.getByText("2 / ?")).toBeVisible();
+  await page.getByRole("banner").getByRole("link", { name: "Season" }).click();
+  await expect(page).toHaveURL(/\/season/, { timeout: 3000 });
+
+  // Still on their way: closing now would lose them.
+  const dialog = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  await (await dialog).dismiss();
+  await expect(async () => {
+    const other = await page.context().newPage();
+    await other.goto("/list");
+    const row = await other.getByRole("listitem").innerText();
+    await other.close();
+    expect(row).toContain("2 / ?");
+  }).toPass({ timeout: 20_000 });
+});
