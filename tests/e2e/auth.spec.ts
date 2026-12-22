@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import { OUTBOX } from "../../playwright.config";
-import { asOwnVisitor, openAccountMenu, signUp, test } from "./sign-up";
+import { asOwnVisitor, openAccountMenu, signUp, test, usernameOf } from "./sign-up";
 
 test("sign up, pick a username, see the list, sign out", async ({ page, context }) => {
   const id = Date.now();
@@ -148,6 +148,28 @@ test("the form can be used again when the browser brings it back", async ({ page
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
   );
   await expect(form.getByRole("button")).toBeEnabled();
+});
+
+test("a username that is taken can be corrected, and an ended session leads to signing in", async ({
+  page,
+  newVisitor,
+}) => {
+  const taken = usernameOf(await signUp(await newVisitor()));
+  await asOwnVisitor(page);
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(`second${taken}@test.dev`);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  const username = page.getByLabel("Username");
+  await username.fill(taken);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(username).toHaveValue(taken);
+
+  await page.context().clearCookies();
+  await username.fill("anything_else");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL("/sign-in");
 });
 
 test.describe("before the scripts load", () => {

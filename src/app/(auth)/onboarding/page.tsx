@@ -6,7 +6,7 @@ import { withNext } from "@/lib/next-path";
 import { chooseUsername } from "./actions";
 
 export default function OnboardingPage() {
-  const [error, action, pending] = useActionState(chooseUsername, null);
+  const [problem, action, pending] = useActionState(chooseUsername, null);
   const next = useNextPath();
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
@@ -20,6 +20,8 @@ export default function OnboardingPage() {
           Username
           <input
             name="username"
+            // A form goes back to its default after every try.
+            defaultValue={problem?.typed}
             required
             minLength={3}
             maxLength={20}
@@ -30,9 +32,9 @@ export default function OnboardingPage() {
           />
         </label>
         <p className="-mt-2 text-sm text-muted">3 to 20 letters, numbers or underscores.</p>
-        {error && (
+        {problem && (
           <p role="alert" className="text-sm font-medium text-danger">
-            {error}
+            {problem.message}
           </p>
         )}
         <button disabled={pending} className="btn btn-primary">
