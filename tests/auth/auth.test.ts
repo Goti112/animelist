@@ -1,0 +1,57 @@
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { type Db, setDb } from "@/db/client";
+import { verification } from "@/db/schema";
+import { createTestDb } from "@/db/test-db";
+
+vi.mock("better-auth/next-js", () => ({ nextCookies: () => ({ id: "none" }) }));
+
+let db: Db;
+
+beforeAll(async () => {
+  db = await createTestDb();
+  setDb(db);
+  vi.stubEnv("BETTER_AUTH_SECRET", "a-secret-only-for-this-test-0123456789");
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
+});
+afterAll(() => {
+  setDb(undefined);
+  vi.unstubAllEnvs();
+});
+
+it("changing the password, either way, cancels the links already mailed", async () => {
+  const { auth } = await import("@/server/auth/auth");
+  const email = "ana@test.dev";
+  const signedUp = await auth.api.signUpEmail({
+    body: { email, password: "first-password", name: "ana" },
+  });
+  const link = (token: string) =>
+    db.insert(verification).values({
+      id: token,
+      identifier: `reset-password:${token}`,
+      value: signedUp.user.id,
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+  const links = async () => (await db.select().from(verification)).length;
+
+  await link("one");
+  await link("two");
+  await auth.api.resetPassword({ body: { token: "one", newPassword: "second-password" } });
+  expect(await links()).toBe(0);
+
+  const { headers } = await auth.api.signInEmail({
+    body: { email, password: "second-password" },
+    returnHeaders: true,
+  });
+  const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  await link("three");
+  const change = (currentPassword: string) =>
+    auth.api.changePassword({
+      headers: new Headers({ cookie }),
+      body: { currentPassword, newPassword: "third-password" },
+    });
+  await expect(change("wrong-password")).rejects.toThrow();
+  expect(await links()).toBe(1);
+  await change("second-password");
+  expect(await links()).toBe(0);
+  // Hashing passwords is slow on purpose.
+}, 30_000);

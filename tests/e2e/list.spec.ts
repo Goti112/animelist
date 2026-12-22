@@ -249,3 +249,21 @@ test("changes arrive in the order they were made, even after moving on", async (
   await page.goto("/list?status=planning");
   await expect(page.getByLabel("Score", { exact: true })).toHaveValue("9");
 });
+
+test("a show added in passing and then removed can be added again on going back", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/search?q=frieren");
+  await page.route("**/search**", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue().catch(() => {});
+  });
+  const found = page.getByRole("listitem").filter({ hasText: "Frieren" }).first();
+  await found.getByRole("button", { name: "Add to list" }).click();
+  await found.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/anime\//);
+  // It learns of the save by itself, once that ends.
+  await page.getByRole("button", { name: "Remove from my list" }).click();
+  await saved(page, () => page.getByRole("button", { name: "Remove", exact: true }).click());
+  await page.goBack();
+  await expect(found.getByRole("button", { name: "Add to list" })).toBeVisible();
+});
