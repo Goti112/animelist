@@ -13,7 +13,7 @@ A fast, modern anime list: track episodes with one tap, rate with more nuance th
 - Add a show, tap **+1** per episode, change its status and score it from 1 to 10 in steps of 0.5. Changes show instantly and roll back with a message if saving fails. Reaching the last episode marks the show completed.
 - Import a whole list from MyAnimeList (by username or export file) or AniList (by username). It runs in the background; for shows you already have, whichever progress is further along wins, and your scores and dates are never replaced.
 - Every user has a profile at `/u/<username>` with up to 10 favourites, stats and their list; it can be made private, and visitors never see adult shows.
-- Follow people, see what they start, finish or drop, and compare tastes: a percentage, what you both love, where you disagree and what they loved that you haven't seen.
+- Follow people, open anyone's followers and following from their profile, see what they start, finish or drop, and compare tastes: a percentage, what you both love, where you disagree and what they loved that you haven't seen.
 - A guide to what airs each day of the week in your own time zone, every season as a grid, and every genre.
 - Score story, animation, music and characters apart.
 - Settings: change username or password, download your list as JSON, delete the account.
