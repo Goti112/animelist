@@ -8,6 +8,8 @@ export interface EntryState {
   progressBeforeCompleted: number | null;
   scoreX10: number | null;
   categories: Record<ScoreCategory, number | null>;
+  /** When the server last changed it, in milliseconds. */
+  savedAt: number;
 }
 
 export type EntryChange =
@@ -29,6 +31,7 @@ export function toEntryState(entry: ListEntry): EntryState {
       music: entry.musicX10,
       characters: entry.charactersX10,
     },
+    savedAt: entry.updatedAt.getTime(),
   };
 }
 

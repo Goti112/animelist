@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import type { ActionError, ActionResult } from "@/app/list/actions";
 
 const MESSAGES: Record<ActionError | "network", string> = {
@@ -28,12 +28,12 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Runs server actions in a transition. While one runs, `optimistic` (called first) shows its
- * expected result; on failure that goes away by itself and `error` explains why.
+ * Runs server actions, and explains in `error` why one failed. Not in a transition: React
+ * would hold back any move to another page until the save ended.
  */
 export function useSave() {
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [waiting, setWaiting] = useState(0);
 
   useEffect(() => {
     if (!error) return;
@@ -41,16 +41,17 @@ export function useSave() {
     return () => clearTimeout(timer);
   }, [error]);
 
-  function save(action: () => Promise<ActionResult>, optimistic?: () => void) {
+  /** Never rejects; null when there was no answer. */
+  async function save(action: () => Promise<ActionResult>): Promise<ActionResult | null> {
     setError(null);
-    startTransition(async () => {
-      optimistic?.();
-      const result = await guarded(action).catch(() => null);
-      if (!result?.ok) setError(MESSAGES[result?.error ?? "network"]);
-    });
+    setWaiting((n) => n + 1);
+    const result = await guarded(action).catch(() => null);
+    setWaiting((n) => n - 1);
+    if (!result?.ok) setError(MESSAGES[result?.error ?? "network"]);
+    return result;
   }
 
-  return { save, pending, error };
+  return { save, pending: waiting > 0, error };
 }
 
 export function ErrorToast({ message }: { message: string | null }) {
