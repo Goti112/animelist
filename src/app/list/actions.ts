@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { type ListEntry, listStatus, type ListStatus } from "@/db/schema";
+import { SCORE_CATEGORIES, type ScoreCategory } from "@/lib/scores";
 import { requireUserId, UnauthorizedError } from "@/server/auth/session";
 import { InvalidScoreError } from "@/server/list/score";
 import {
@@ -12,6 +13,8 @@ import {
   incrementProgress,
   InvalidProgressError,
   removeFromList,
+  setCategoryScores,
+  setProgress,
   setScore,
   setStatus,
 } from "@/server/list/service";
@@ -21,6 +24,7 @@ export type ActionResult = { ok: true; entry: ListEntry | null } | { ok: false; 
 
 const animeIdSchema = z.number().int().positive().max(2_147_483_647);
 const statusSchema = z.enum(listStatus.enumValues);
+const categorySchema = z.enum(SCORE_CATEGORIES);
 
 class InvalidInputError extends Error {}
 
@@ -78,6 +82,22 @@ export async function setStatusAction(animeId: number, status: string): Promise<
 
 export async function setScoreAction(animeId: number, score: unknown): Promise<ActionResult> {
   return run(animeId, (userId, id) => setScore(getDb(), userId, id, score));
+}
+
+export async function setProgressAction(animeId: number, progress: number): Promise<ActionResult> {
+  return run(animeId, (userId, id) =>
+    setProgress(getDb(), userId, id, parse(z.number(), progress)),
+  );
+}
+
+export async function setCategoryScoreAction(
+  animeId: number,
+  category: ScoreCategory,
+  score: unknown,
+): Promise<ActionResult> {
+  return run(animeId, (userId, id) =>
+    setCategoryScores(getDb(), userId, id, { [parse(categorySchema, category)]: score }),
+  );
 }
 
 /** Succeeds with `entry: null`, also when the show was not on the list. */

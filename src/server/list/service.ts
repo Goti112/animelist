@@ -175,7 +175,18 @@ export async function setProgress(
     throw new InvalidProgressError("Progress must be a whole number of episodes");
   }
   const episodes = await getEpisodes(db, animeId);
-  return updateEntry(db, userId, animeId, progressChanges(sql`${n}::int`, episodes));
+  const changes = progressChanges(sql`${n}::int`, episodes);
+  if (episodes === null || n >= episodes) return updateEntry(db, userId, animeId, changes);
+
+  // Taking back the last episode reopens a completed show.
+  const wasCompleted = sql`${listEntries.status} = 'completed'`;
+  const status = sql`CASE WHEN ${wasCompleted} THEN 'watching' ELSE ${changes.status} END`;
+  return updateEntry(db, userId, animeId, {
+    ...changes,
+    status,
+    statusChangedAt: statusChange(status),
+    finishedAt: sql`CASE WHEN ${wasCompleted} THEN NULL ELSE ${listEntries.finishedAt} END`,
+  });
 }
 
 export async function setScore(

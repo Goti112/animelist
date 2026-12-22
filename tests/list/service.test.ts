@@ -407,3 +407,21 @@ describe("getListPage", () => {
     expect(await open()).toMatchObject({ total: 0, titles: [] });
   });
 });
+
+describe("setProgress on a completed show", () => {
+  it("goes back to watching when the last episode was a slip", async () => {
+    const animeId = await given(12, { status: "completed", progress: 12, finishedAt: TODAY });
+    expect(await setProgress(db, "a", animeId, 11)).toMatchObject({
+      status: "watching",
+      progress: 11,
+      finishedAt: null,
+    });
+  });
+
+  it("stays completed at the last episode, or while the total is unknown", async () => {
+    const known = await given(12, { status: "completed", progress: 12, finishedAt: "2020-01-01" });
+    expect(await setProgress(db, "a", known, 12)).toMatchObject({ finishedAt: "2020-01-01" });
+    const unknown = await given(null, { status: "completed", progress: 5 });
+    expect((await setProgress(db, "a", unknown, 4))?.status).toBe("completed");
+  });
+});
