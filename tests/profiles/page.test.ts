@@ -6,6 +6,7 @@ import { createTestDb } from "@/db/test-db";
 import { setFavorites } from "@/server/profiles/favorites";
 import { getProfilePage } from "@/server/profiles/page";
 import { createProfile } from "@/server/profiles/service";
+import { follow } from "@/server/social/follows";
 import { addAnime, addUser } from "../helpers/seed";
 
 let db: Db;
@@ -88,6 +89,16 @@ describe("who sees what", () => {
     for (const viewer of [null, "owner-id"]) {
       expect(JSON.stringify(await open(viewer))).not.toMatch(/owner-id|test\.dev/);
     }
+  });
+});
+
+describe("follows", () => {
+  it("counts them, and says whether the viewer is one", async () => {
+    await createProfile(db, "other-id", "other");
+    await follow(db, "other-id", "miquel");
+    expect(await open("other-id")).toMatchObject({ followers: 1, following: 0, isFollowed: true });
+    expect(await open(null)).toMatchObject({ followers: 1, isFollowed: false });
+    expect(await open("owner-id")).toMatchObject({ followers: 1, isFollowed: false });
   });
 });
 

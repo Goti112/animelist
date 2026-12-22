@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { anime, listEntries, type ListStatus } from "@/db/schema";
+import { getFollowCounts, isFollowing } from "@/server/social/follows";
 import { getProfileByUsername } from "./service";
 import { getProfileStats, type ProfileStats, visibleEntries } from "./stats";
 
@@ -39,6 +40,10 @@ export type ProfilePage =
       isOwner: boolean;
       /** Whether the list has adult shows, which only its owner may know. */
       hasAdult: boolean;
+      followers: number;
+      following: number;
+      /** Whether the viewer follows this person. */
+      isFollowed: boolean;
       favorites: ProfileEntry[];
       stats: ProfileStats;
       list: { entries: ProfileEntry[]; status: ListStatus | null; page: number; pageCount: number };
@@ -68,7 +73,7 @@ export async function getProfilePage(
   if (!isPublic && !isOwner) return { kind: "private", username: profile.username };
 
   const visible = visibleEntries(userId, isOwner);
-  const [stats, favorites, adult] = await Promise.all([
+  const [stats, favorites, adult, followCounts, isFollowed] = await Promise.all([
     getProfileStats(db, userId, { includeAdult: isOwner }),
     db
       .select(entryColumns)
@@ -84,6 +89,8 @@ export async function getProfilePage(
           .where(and(visible, eq(anime.isAdult, true)))
           .limit(1)
       : [],
+    getFollowCounts(db, userId),
+    viewerId !== null && !isOwner && isFollowing(db, viewerId, userId),
   ]);
 
   const counts = stats.byStatus;
@@ -105,6 +112,8 @@ export async function getProfilePage(
     isPublic,
     isOwner,
     hasAdult: adult.length > 0,
+    ...followCounts,
+    isFollowed,
     favorites,
     stats,
     list: { entries, status: status ?? null, page: current, pageCount },
