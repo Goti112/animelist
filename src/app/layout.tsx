@@ -1,44 +1,38 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
-import { AccountLinks } from "@/components/layout/AccountLinks";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import { APP_NAME } from "@/lib/config";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
 });
 
 export const metadata: Metadata = {
-  title: APP_NAME,
-  description: "Track and rate your anime.",
+  metadataBase: new URL(process.env.BETTER_AUTH_URL || "http://localhost:3000"),
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description:
+    "Track the anime you watch, rate it with half points, and bring your list over from MyAnimeList or AniList.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        <header className="border-b">
-          <nav className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 text-sm">
-            <Link href="/" className="font-semibold">
-              {APP_NAME}
-            </Link>
-            <Link href="/search">Search</Link>
-            <Link href="/list">My list</Link>
-            <Link href="/import">Import</Link>
-            <AccountLinks />
-          </nav>
-        </header>
-        {children}
+    <html lang="en" className={`${archivo.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-mark focus:px-3 focus:py-2 focus:text-on-mark"
+        >
+          Skip to content
+        </a>
+        <SiteHeader />
+        <div id="content" className="flex flex-1 flex-col">
+          {children}
+        </div>
+        <SiteFooter />
       </body>
     </html>
   );

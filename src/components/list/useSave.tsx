@@ -42,7 +42,7 @@ export function ErrorToast({ message }: { message: string | null }) {
   return (
     <p
       role="alert"
-      className="fixed inset-x-0 bottom-6 mx-auto w-fit max-w-[90vw] rounded-md bg-red-600 px-4 py-2 text-sm text-white shadow-lg"
+      className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit max-w-[90vw] rounded-md bg-ink px-4 py-3 text-sm font-medium text-paper shadow-lg sm:bottom-6"
     >
       {message}
     </p>
