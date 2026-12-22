@@ -7,7 +7,11 @@ const score = (x10: number | null) => (x10 === null ? null : x10 / 10);
 /** The whole list with what the user entered, for them to keep or take elsewhere. */
 export async function exportList(db: Db, userId: string) {
   const rows = await db
-    .select({ entry: listEntries, anime })
+    .select({
+      entry: listEntries,
+      // Not its description, which is most of the row.
+      anime: { titleRomaji: anime.titleRomaji, anilistId: anime.anilistId, malId: anime.malId },
+    })
     .from(listEntries)
     .innerJoin(anime, eq(anime.id, listEntries.animeId))
     .where(eq(listEntries.userId, userId))
