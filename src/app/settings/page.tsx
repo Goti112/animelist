@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-4 border-t pt-6 sm:grid-cols-[12rem_1fr]">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t pt-6 sm:grid-cols-[12rem_1fr]">
       <h2 className="section-title">{title}</h2>
       <div className="flex flex-col items-start gap-3">{children}</div>
     </section>

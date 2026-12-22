@@ -47,6 +47,15 @@
     border-color: var(--line);
   }
 
+  /* The keyboard's focus stops above the bar of links at the bottom. */
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+
+    @variant sm {
+      scroll-padding-bottom: 0;
+    }
+  }
+
   body {
     background: var(--paper);
     color: var(--ink);
@@ -121,6 +130,12 @@
   &:disabled {
     opacity: 0.5;
   }
+
+  /* Very big text on a phone. */
+  @media (width < 18rem) {
+    max-width: 100%;
+    white-space: normal;
+  }
 }
 
 @utility btn-primary {
@@ -150,6 +165,7 @@
 }
 
 @utility field {
+  max-width: 100%;
   min-height: 2.5rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--line);
