@@ -48,7 +48,7 @@ function Favourites({ favorites, isOwner }: Pick<Visible, "favorites" | "isOwner
           {favorites.map((entry, i) => (
             <li key={entry.animeId} className="flex min-w-0 flex-col gap-1.5">
               <Link href={`/anime/${entry.anilistId}`} className="group flex flex-col gap-1.5">
-                <CoverFill url={entry.coverUrl} sizes="(min-width: 640px) and (max-width: 1023px) 18vw, 112px" eager />
+                <CoverFill url={entry.coverUrl} sizes="(min-width: 1024px) 100px, (min-width: 640px) 18vw, 30vw" eager />
                 <span className="line-clamp-2 text-sm leading-snug font-semibold group-hover:underline">
                   {displayTitle(entry)}
                 </span>

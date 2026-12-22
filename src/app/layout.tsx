@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <SiteHeader />
         {/* A screen tall without the header: the footer starts out of sight, so nothing that loads moves it. */}
-        <div id="content" className="flex flex-1 flex-col min-h-[calc(100dvh-3rem)]">
+        <div id="content" className="flex flex-1 flex-col min-h-[calc(100svh-3rem)]">
           {children}
         </div>
         <SiteFooter />
