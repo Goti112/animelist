@@ -32,3 +32,16 @@ test("the season pages", async ({ page }) => {
   await page.goto("/season/2026/monsoon");
   await expect(page.getByText("This page could not be found")).toBeVisible();
 });
+
+test("the site can be installed as an app", async ({ page }) => {
+  await page.goto("/");
+  const address = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const manifest = await (await page.request.get(address!)).json();
+  expect(manifest).toMatchObject({ start_url: "/", display: "standalone" });
+  for (const { src } of manifest.icons) {
+    const icon = await page.request.get(src);
+    expect(icon.headers()["content-type"], src).toBe("image/png");
+  }
+  const session = await page.context().newCDPSession(page);
+  expect((await session.send("Page.getInstallabilityErrors")).installabilityErrors).toEqual([]);
+});

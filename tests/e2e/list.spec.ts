@@ -333,6 +333,10 @@ test("someone who cannot choose gets one of the shows they plan to watch", async
     await route.continue().catch(() => {});
   });
   const pick = page.getByRole("button", { name: "Pick one for me" });
+  await page.context().setOffline(true);
+  await pick.click();
+  await expect(page.getByText("Couldn't pick one.")).toBeVisible();
+  await page.context().setOffline(false);
   await pick.click();
   await expect(pick).toBeDisabled();
   await expect(page).toHaveURL(/\/anime\/\d+$/);

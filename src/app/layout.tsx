@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -16,6 +16,14 @@ export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description:
     "Track the anime you watch, rate it with half points, and bring your list over from MyAnimeList or AniList.",
+};
+
+/** The bar around the page takes the colour of the header. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#181c1f" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

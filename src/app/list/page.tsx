@@ -13,7 +13,6 @@ import { getDb } from "@/db/client";
 import type { ListStatus } from "@/db/schema";
 import { isListStatus, STATUS_LABELS } from "@/lib/list-status";
 import { pathOf, withNext } from "@/lib/next-path";
-import { pickPlannedAction } from "./actions";
 import { getUserId } from "@/server/auth/session";
 import { getListPage, LIST_SORTS, type ListSort } from "@/server/list/service";
 import { getProfileByUserId } from "@/server/profiles/service";
@@ -76,11 +75,7 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
         <div className="mt-6 flex flex-col gap-4">
           <StatusTabs current={status} counts={list.counts} href={href} />
           <ListFilters key={`${status} ${query}`} status={status} sort={sort} query={query} />
-          {status === "planning" && !query && list.entries.length > 1 && (
-            <form action={pickPlannedAction}>
-              <PickButton />
-            </form>
-          )}
+          {status === "planning" && !query && list.entries.length > 1 && <PickButton />}
           {list.entries.length ? (
             <ul className="divide-y border-t">
               {list.entries.map((entry) => (
