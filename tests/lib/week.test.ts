@@ -69,8 +69,9 @@ describe("timeAgo", () => {
 describe("timeUntil", () => {
   it.each([
     [30_000, "any moment now"],
+    [60_000 * 91, "in 1 hour"],
     [3_600_000 * 47, "in 47 hours"],
-    [3_600_000 * 70, "in 3 days"],
+    [3_600_000 * 70, "in 2 days"],
   ])("%d ms away is %s", (ms, text) => {
     expect(timeUntil(new Date(NOW.getTime() + ms), NOW)).toBe(text);
   });

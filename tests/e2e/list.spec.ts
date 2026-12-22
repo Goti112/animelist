@@ -178,6 +178,16 @@ test("correct the dates of a show, and browse its genre", async ({ page }) => {
   await expect(page.getByLabel("Started")).toHaveValue("2026-01-05");
   await expect(page.getByLabel("Finished")).toHaveValue("2026-02-01");
 
+  // A wrong date says so, saves nothing and lets go of the keyboard.
+  await page.getByLabel("Finished").fill("2025-01-01");
+  await page.getByLabel("Finished").press("Shift+Tab");
+  await page.getByLabel("Finished").blur();
+  await expect(page.getByText("That is before the start.")).toBeVisible();
+  await expect(page.getByLabel("Finished")).not.toBeFocused();
+  await page.getByLabel("Finished").fill("2026-02-01");
+  await page.getByLabel("Finished").blur();
+  await expect(page.getByText("That is before the start.")).toBeHidden();
+
   await page.getByRole("link", { name: "Fantasy" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Fantasy" })).toBeVisible();
   const show = page.getByRole("listitem").filter({ hasText: "Frieren" });

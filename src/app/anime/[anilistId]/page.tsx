@@ -149,9 +149,14 @@ async function AnimeDetails({ params }: { params: Params }) {
               {anime.genres.map((genre, i) => (
                 <Fragment key={genre}>
                   {i > 0 && ", "}
-                  <Link href={genreHref(genre)} className="text-link">
-                    {genre}
-                  </Link>
+                  {/* Genre pages leave adult shows out, and some would not exist. */}
+                  {anime.isAdult ? (
+                    genre
+                  ) : (
+                    <Link href={genreHref(genre)} className="text-link">
+                      {genre}
+                    </Link>
+                  )}
                 </Fragment>
               ))}
             </Fact>

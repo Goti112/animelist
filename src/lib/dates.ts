@@ -23,11 +23,11 @@ export function timeAgo(date: Date, now: Date): string {
   return "just now";
 }
 
-/** "in 5 hours", "in 3 days". */
+/** "in 5 hours", "in 3 days". Rounds down: better early than late for an episode. */
 export function timeUntil(date: Date, now: Date): string {
   const left = date.getTime() - now.getTime();
   for (const [unit, ms, from] of UNITS) {
-    if (left >= from * ms) return relative.format(Math.round(left / ms), unit);
+    if (left >= from * ms) return relative.format(Math.floor(left / ms), unit);
   }
   return "any moment now";
 }

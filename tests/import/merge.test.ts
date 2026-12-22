@@ -137,7 +137,8 @@ describe("mergeImportedEntry, show already on the list", () => {
       { startedAt: "2021-01-01" },
       { startedAt: "2019-01-01", finishedAt: "2019-02-01" },
     );
-    expect(row).toMatchObject({ startedAt: "2021-01-01", finishedAt: "2019-02-01" });
+    // Finished before it was started: the user's own date stands, the other is left out.
+    expect(row).toMatchObject({ startedAt: "2021-01-01", finishedAt: null });
   });
 
   it("changes nothing the second time", async () => {

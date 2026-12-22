@@ -31,10 +31,13 @@ export async function mergeImportedEntry(
   const furthest = sql`GREATEST(excluded.progress, ${local.progress})`;
   const nextStatus = sql`CASE WHEN ${furthest} >= ${episodes}::int THEN 'completed' ELSE excluded.status END`;
   const mergedStatus = sql`CASE WHEN ${advances} THEN ${nextStatus} ELSE ${local.status} END`;
+  // A date that would put the end before the start is left out.
+  const fillsStart = sql`(${local.startedAt} IS NULL AND excluded.started_at <= COALESCE(${local.finishedAt}, 'infinity'::date))`;
+  const fillsFinish = sql`(${local.finishedAt} IS NULL AND excluded.finished_at >= COALESCE(${local.startedAt}, '-infinity'::date))`;
   const fillsGap = sql`(
     (${local.scoreX10} IS NULL AND excluded.score_x10 IS NOT NULL)
-    OR (${local.startedAt} IS NULL AND excluded.started_at IS NOT NULL)
-    OR (${local.finishedAt} IS NULL AND excluded.finished_at IS NOT NULL)
+    OR ${fillsStart}
+    OR ${fillsFinish}
   )`;
 
   const [row] = await db
@@ -52,12 +55,13 @@ export async function mergeImportedEntry(
       target: [listEntries.userId, listEntries.animeId],
       set: {
         progress: sql`CASE WHEN ${advances} THEN ${furthest} ELSE ${local.progress} END`,
+        progressBeforeCompleted: sql`CASE WHEN NOT ${advances} THEN ${local.progressBeforeCompleted} END`,
         status: mergedStatus,
         // Imports are not news for the user's followers.
         statusChangedAt: sql`CASE WHEN ${mergedStatus} = ${local.status} THEN ${local.statusChangedAt} END`,
         scoreX10: sql`COALESCE(${local.scoreX10}, excluded.score_x10)`,
-        startedAt: sql`COALESCE(${local.startedAt}, excluded.started_at)`,
-        finishedAt: sql`COALESCE(${local.finishedAt}, excluded.finished_at)`,
+        startedAt: sql`CASE WHEN ${fillsStart} THEN excluded.started_at ELSE ${local.startedAt} END`,
+        finishedAt: sql`CASE WHEN ${fillsFinish} THEN excluded.finished_at ELSE ${local.finishedAt} END`,
         updatedAt: sql`now()`,
       },
       setWhere: sql`${advances} OR ${fillsGap}`,
