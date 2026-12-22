@@ -172,10 +172,17 @@ async function AnimeDetails({ params }: { params: Params }) {
           ) : (
             <p>
               <Link
+                href={withNext("/sign-up", `/anime/${anime.anilistId}`)}
+                className="text-link font-semibold"
+              >
+                Sign up
+              </Link>{" "}
+              or{" "}
+              <Link
                 href={withNext("/sign-in", `/anime/${anime.anilistId}`)}
                 className="text-link font-semibold"
               >
-                Sign in
+                sign in
               </Link>{" "}
               to add it to your list.
             </p>
