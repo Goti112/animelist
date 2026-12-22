@@ -22,18 +22,30 @@ export function Cover({ url, width }: { url: string | null; width: number }) {
   );
 }
 
-/** Fills the width of its column. */
-export function CoverFill({ url, eager = false }: { url: string | null; eager?: boolean }) {
+/** Fills the width of its column; `sizes` says how wide that is, to download no more than needed. */
+export function CoverFill({
+  url,
+  sizes = "(min-width: 640px) 160px, 45vw",
+  eager = false,
+}: {
+  url: string | null;
+  sizes?: string;
+  eager?: boolean;
+}) {
+  const small = url && sized(url, 0);
   return (
     <div className="aspect-[5/7] w-full overflow-hidden rounded bg-line">
       {url && (
-        <Image
+        // eslint-disable-next-line @next/next/no-img-element -- next/image leaves srcSet out when unoptimized
+        <img
           src={url}
+          srcSet={small !== url ? `${small} 230w, ${url} 460w` : undefined}
+          sizes={sizes}
           alt=""
           width={230}
           height={322}
-          unoptimized
           loading={eager ? "eager" : "lazy"}
+          decoding="async"
           className="size-full object-cover"
         />
       )}

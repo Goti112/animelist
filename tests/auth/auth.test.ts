@@ -83,3 +83,28 @@ it("deleting an account asks for its password, unless it has none", async () => 
   await google.remove({});
   expect(await ids()).not.toContain(google.id);
 }, 30_000);
+
+it("allows few tries at the password when deleting an account", async () => {
+  vi.stubEnv("NODE_ENV", "production"); // The limit is off elsewhere.
+  vi.resetModules();
+  const client = await import("@/db/client");
+  client.setDb(db);
+  const { auth } = await import("@/server/auth/auth");
+  const tryOnce = async () => {
+    const response = await auth.handler(
+      new Request("http://localhost:3000/api/auth/delete-user", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": "9.9.9.9",
+        },
+        body: JSON.stringify({ password: "a-guess" }),
+      }),
+    );
+    return response.status;
+  };
+  expect([await tryOnce(), await tryOnce(), await tryOnce(), await tryOnce()]).toEqual([
+    401, 401, 401, 429,
+  ]);
+}, 30_000);
