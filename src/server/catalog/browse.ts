@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, exists, gt, inArray, lt, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { type Anime, anime, animeGenres, genres } from "@/db/schema";
 import { genreSlug } from "@/lib/genre";
@@ -85,8 +85,18 @@ export interface Genre {
   slug: string;
 }
 
+/** Those with something to show: a genre of adult shows alone is left out. */
 export async function getGenres(db: Db): Promise<Genre[]> {
-  const rows = await db.select({ name: genres.name }).from(genres).orderBy(asc(genres.name));
+  const shows = db
+    .select({ id: anime.id })
+    .from(animeGenres)
+    .innerJoin(anime, eq(anime.id, animeGenres.animeId))
+    .where(and(eq(animeGenres.genreId, genres.id), eq(anime.isAdult, false)));
+  const rows = await db
+    .select({ name: genres.name })
+    .from(genres)
+    .where(exists(shows))
+    .orderBy(asc(genres.name));
   return rows.map(({ name }) => ({ name, slug: genreSlug(name) }));
 }
 

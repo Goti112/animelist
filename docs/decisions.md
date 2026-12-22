@@ -32,6 +32,7 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Ajustes: cambiar nombre (el antiguo queda libre y sus enlaces dejan de funcionar), cambiar contraseña (cierra las demás sesiones), descargar la lista y borrar la cuenta.
 - Con el teclado, los desplegables guardan al pulsar Enter o al salir, no en cada opción por la que pasas. Escape deshace.
 - Al compartir el enlace de un perfil sale una imagen con sus favoritos y cifras, siempre como la vería un visitante. La de un perfil privado no dice nada de su dueño. Los perfiles no se incluyen en el mapa del sitio.
+- Se puede explorar por género desde Buscar y desde cada ficha. Las fechas de inicio y fin se ven y se corrigen en la ficha.
 - **Pendiente:** no hay recuperación de contraseña ni verificación de correo, porque falta un proveedor de envío.
 
 ## Al publicar
