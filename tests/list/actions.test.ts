@@ -4,6 +4,7 @@ import {
   incrementAction,
   removeAction,
   setCategoryScoreAction,
+  setDateAction,
   setProgressAction,
   setScoreAction,
   setStatusAction,
@@ -53,6 +54,17 @@ describe("list actions", () => {
     expect(await setScoreAction(animeId, 8)).toEqual(unauthorized);
     expect(await removeAction(animeId)).toEqual(unauthorized);
     expect(await stored()).toBeUndefined();
+  });
+
+  it("set a date, and refuse a wrong one or another column", async () => {
+    await addToListAction(animeId);
+    expect(await setDateAction(animeId, "startedAt", "2026-01-02")).toMatchObject({
+      ok: true,
+      entry: { startedAt: "2026-01-02" },
+    });
+    const invalid = { ok: false, error: "invalid" };
+    expect(await setDateAction(animeId, "finishedAt", "2026-13-02")).toEqual(invalid);
+    expect(await setDateAction(animeId, "createdAt" as never, "2026-01-02")).toEqual(invalid);
   });
 
   it("return the saved entry", async () => {

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, type ReactNode, Suspense } from "react";
+import { cache, Fragment, type ReactNode, Suspense } from "react";
 import { Cover, displayTitle } from "@/components/anime/Cover";
 import { AddToListButton } from "@/components/list/AddToListButton";
 import { EntryControls } from "@/components/list/EntryControls";
 import { toEntryState } from "@/components/list/optimistic";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import { genreHref } from "@/lib/genre";
 import { formatLabel, isSeason, seasonLabel } from "@/lib/season";
 import { getAniListClient } from "@/server/anilist/client";
 import { getUserId } from "@/server/auth/session";
@@ -96,6 +97,7 @@ async function AnimeDetails({ params }: { params: Params }) {
               animeId={anime.id}
               episodes={anime.episodes}
               entry={toEntryState(entry)}
+              dates={{ startedAt: entry.startedAt, finishedAt: entry.finishedAt }}
               removable
             />
           ) : userId ? (
@@ -142,7 +144,18 @@ async function AnimeDetails({ params }: { params: Params }) {
               {anime.studios.map((s) => s.name).join(", ")}
             </Fact>
           )}
-          {anime.genres.length > 0 && <Fact name="Genres">{anime.genres.join(", ")}</Fact>}
+          {anime.genres.length > 0 && (
+            <Fact name="Genres">
+              {anime.genres.map((genre, i) => (
+                <Fragment key={genre}>
+                  {i > 0 && ", "}
+                  <Link href={genreHref(genre)} className="text-link">
+                    {genre}
+                  </Link>
+                </Fragment>
+              ))}
+            </Fact>
+          )}
         </dl>
 
         {anime.description && (

@@ -3,8 +3,10 @@
 import { useId, useOptimistic, useState } from "react";
 import {
   incrementAction,
+  type EntryDate,
   removeAction,
   setCategoryScoreAction,
+  setDateAction,
   setProgressAction,
   setScoreAction,
   setStatusAction,
@@ -13,6 +15,7 @@ import { CommitSelect } from "@/components/ui/CommitSelect";
 import type { ListStatus } from "@/db/schema";
 import { LIST_STATUSES, STATUS_LABELS } from "@/lib/list-status";
 import { CATEGORY_LABELS, SCORE_CATEGORIES } from "@/lib/scores";
+import { DateField } from "./DateField";
 import { EpisodeStrip } from "./EpisodeStrip";
 import { applyChange, type EntryChange, type EntryState } from "./optimistic";
 import { ProgressField } from "./ProgressField";
@@ -23,11 +26,14 @@ export function EntryControls({
   animeId,
   episodes,
   entry,
+  dates,
   removable = false,
 }: {
   animeId: number;
   episodes: number | null;
   entry: EntryState;
+  /** Shown, and can be changed, when given. */
+  dates?: Record<EntryDate, string | null>;
   removable?: boolean;
 }) {
   const [shown, apply] = useOptimistic(entry, (state, change: EntryChange) =>
@@ -114,6 +120,22 @@ export function EntryControls({
               />
             </div>
           ))}
+        </div>
+      )}
+      {dates && (
+        <div className="flex flex-wrap gap-3">
+          <DateField
+            label="Started"
+            value={dates.startedAt}
+            max={dates.finishedAt ?? undefined}
+            onCommit={(date) => save(() => setDateAction(animeId, "startedAt", date))}
+          />
+          <DateField
+            label="Finished"
+            value={dates.finishedAt}
+            min={dates.startedAt ?? undefined}
+            onCommit={(date) => save(() => setDateAction(animeId, "finishedAt", date))}
+          />
         </div>
       )}
       {removable &&
