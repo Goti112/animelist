@@ -174,7 +174,13 @@ async function Profile({ params, searchParams }: Props) {
           {name}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="tabular-nums text-muted">
-              {followers} {followers === 1 ? "follower" : "followers"} · {following} following
+              <Link href={`/u/${profile.username}/followers`} className="hover:underline">
+                {followers} {followers === 1 ? "follower" : "followers"}
+              </Link>
+              {" · "}
+              <Link href={`/u/${profile.username}/following`} className="hover:underline">
+                {following} following
+              </Link>
             </p>
             {isOwner ? (
               <VisibilityToggle isPublic={isPublic} />
