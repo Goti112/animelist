@@ -39,3 +39,39 @@ export function ShareCard({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** As data URLs. One that fails is left out: given its address, it would break the picture. */
+export async function loadCovers(urls: string[]): Promise<string[]> {
+  const loaded = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+        const type = response.headers.get("content-type") ?? "";
+        if (!response.ok || !/^image\/(png|jpeg)$/.test(type)) return null;
+        return `data:${type};base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return loaded.filter((cover) => cover !== null);
+}
+
+/** A row of covers, up to six; `urls` from `loadCovers`. */
+export function Covers({ urls }: { urls: string[] }) {
+  return (
+    <div style={{ display: "flex", gap: 16 }}>
+      {urls.map((url) => (
+        // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+        <img
+          key={url}
+          src={url}
+          alt=""
+          width={164}
+          height={232}
+          style={{ objectFit: "cover", borderRadius: 8 }}
+        />
+      ))}
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import { Bars, Columns, Figure, watchingTime } from "@/components/profile/Stats"
 import { Empty } from "@/components/ui/Empty";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
+import { parseYear } from "@/lib/year";
 import { getUserId } from "@/server/auth/session";
 import { formatScore } from "@/server/list/score";
 import { getProfileByUsername } from "@/server/profiles/service";
@@ -31,8 +32,6 @@ const MONTHS = [
 const number = new Intl.NumberFormat("en");
 
 const findProfile = cache((username: string) => getProfileByUsername(getDb(), username));
-
-const parseYear = (text: string) => (/^(19|20|21)\d\d$/.test(text) ? Number(text) : null);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username, year } = await params;
