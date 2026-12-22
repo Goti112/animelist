@@ -48,11 +48,11 @@ export function WeekGuide({ shows, now }: { shows: GuideShow[]; now: string }) {
       <div className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {days.map((day, i) => (
           <section key={day.key} aria-label={day.label} className="min-w-0">
-            <h3 className="border-b-2 border-ink pb-1 text-xl">
+            <h2 className="border-b-2 border-ink pb-1 text-xl">
               <span className={i === 0 ? "bg-mark px-1.5 text-on-mark" : ""}>
                 {i === 0 ? "Today" : day.label}
               </span>
-            </h3>
+            </h2>
             {day.items.length ? (
               <ul>
                 {day.items.map(({ show, time, episode, aired }) => (

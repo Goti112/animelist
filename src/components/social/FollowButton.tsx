@@ -23,7 +23,8 @@ export function FollowButton({ username, isFollowed }: { username: string; isFol
         type="button"
         onClick={toggle}
         disabled={pending}
-        aria-label={shown ? `Unfollow ${username}` : `Follow ${username}`}
+        aria-pressed={shown}
+        aria-label={shown ? `Following ${username}` : `Follow ${username}`}
         className={`btn btn-sm ${shown ? "" : "btn-primary"}`}
       >
         {shown ? "Following" : "Follow"}

@@ -7,6 +7,7 @@ export const unusedAniList: AniListClient = {
   getMedia: notUsed,
   search: notUsed,
   getSeason: notUsed,
+  getReleasing: notUsed,
   getUserListChunk: notUsed,
   getMediaByMalIds: notUsed,
   getCatalogPage: notUsed,
