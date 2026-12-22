@@ -9,6 +9,30 @@ export type Db = NeonDatabase<typeof schema>;
 
 let instance: Db | undefined;
 
+const CONNECT_TRIES = 3;
+
+/**
+ * Tries again when a connection cannot be opened, as Neon's now and then cannot. Safe for any
+ * query, since none has been sent by then; one that fails later is never repeated.
+ */
+export function retryConnecting(pool: PgPool | NeonPool, waitMs = 100) {
+  type Done = (error: unknown, ...rest: unknown[]) => void;
+  const open = pool.connect.bind(pool) as (done: Done) => void;
+  const attempt = (done: Done, tries: number) =>
+    open((error, ...rest) => {
+      if (error && tries < CONNECT_TRIES) setTimeout(attempt, waitMs * tries, done, tries + 1);
+      else done(error, ...rest);
+    });
+  // Queries on the pool come through here too, with a callback.
+  const connect = (done?: Done) =>
+    done
+      ? attempt(done, 1)
+      : new Promise((resolve, reject) =>
+          attempt((error, client) => (error ? reject(error) : resolve(client)), 1),
+        );
+  Object.assign(pool, { connect });
+}
+
 function connect(url: string): Db {
   // Without a listener, losing an idle connection would crash the process.
   const onError = (error: Error) => console.error("Idle database connection lost", error);
@@ -16,6 +40,7 @@ function connect(url: string): Db {
   if (new URL(url).hostname.endsWith(".neon.tech")) {
     const pool = new NeonPool({ connectionString: url });
     pool.on("error", onError);
+    retryConnecting(pool);
     return drizzleNeon(pool, { schema });
   }
   const pool = new PgPool({ connectionString: url });
