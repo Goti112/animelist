@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { getDb } from "@/db/client";
 import * as schema from "@/db/schema";
 import { mailer } from "@/server/mail";
-import { dropResets, mayMailReset, resetMail } from "./password-reset";
+import { dropResets, mailReset } from "./password-reset";
 
 /** Null until both variables are set; the button is hidden then. */
 export const googleSignIn =
@@ -31,10 +31,7 @@ export const auth = betterAuth({
           // Afterwards, or the wait would tell which addresses have an account.
           after(async () => {
             try {
-              if (!(await mayMailReset(getDb(), user.id, token))) return;
-              // Not the address in the request, which anyone can make up.
-              const site = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-              await sendMail({ to: user.email, ...resetMail(site, token) });
+              await mailReset(getDb(), sendMail, user, token);
             } catch (error) {
               console.error("Could not send a password reset mail", error);
             }

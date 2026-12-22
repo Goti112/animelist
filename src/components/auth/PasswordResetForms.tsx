@@ -80,16 +80,18 @@ export function ForgotPasswordForm() {
 
 export function ResetPasswordForm() {
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
-  const [token, setToken] = useState("");
+  /** Null until the address has been looked at. */
+  const [token, setToken] = useState<string | null>(null);
 
   // Taken out of the address, and so out of the browser's history.
   useEffect(() => {
     function takeToken() {
       const found = new URLSearchParams(window.location.hash.slice(1)).get("token");
-      if (!found) return;
+      if (!found) return setToken((token) => token ?? "");
       setToken(found);
       setState("idle");
-      window.history.replaceState(null, "", window.location.pathname);
+      // With the state it had, which is how Next knows what page to go back to.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
     }
     takeToken();
     window.addEventListener("hashchange", takeToken);
@@ -102,7 +104,8 @@ export function ResetPasswordForm() {
     const newPassword = String(new FormData(e.currentTarget).get("password"));
     setState("pending");
     setError(null);
-    const result = await authClient.resetPassword({ newPassword, token }).catch(() => null);
+    const result = await authClient
+      .resetPassword({ newPassword, token: token ?? "" }).catch(() => null);
     if (result && !result.error) return setState("done");
     setError(
       !result ? (
@@ -130,6 +133,20 @@ export function ResetPasswordForm() {
         <Link href="/sign-in" className="btn btn-primary">
           Sign in
         </Link>
+      </Page>
+    );
+  }
+  if (token === "") {
+    // Such as after a reload, as the token is no longer in the address.
+    return (
+      <Page title="Choose a new password">
+        <p>
+          Open the link from your mail again, or{" "}
+          <Link href="/forgot-password" className="text-link">
+            ask for another
+          </Link>
+          .
+        </p>
       </Page>
     );
   }

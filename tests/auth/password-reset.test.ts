@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { verification } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
-import { dropResets, mayMailReset, resetMail } from "@/server/auth/password-reset";
+import { dropResets, mailReset, mayMailReset, resetMail } from "@/server/auth/password-reset";
 import { mailer } from "@/server/mail";
 
 describe("mailer", () => {
@@ -77,6 +77,19 @@ describe("mayMailReset", () => {
     const allowed = await Promise.all(asked.map((token) => mayMailReset(db, "ana", token)));
     expect(allowed.filter(Boolean)).toHaveLength(3);
     expect(await stored()).toHaveLength(3);
+  });
+
+  it("a mail that could not be sent does not use up one of the three", async () => {
+    const user = { id: "ana", email: "ana@test.dev" };
+    const failing = vi.fn().mockRejectedValue(new Error("down"));
+    for (let i = 0; i < 4; i++) {
+      await expect(mailReset(db, failing, user, await ask("ana"))).rejects.toThrow("down");
+    }
+    expect(failing).toHaveBeenCalledTimes(4);
+    const working = vi.fn().mockResolvedValue(undefined);
+    await mailReset(db, working, user, await ask("ana"));
+    expect(working).toHaveBeenCalledWith(expect.objectContaining({ to: user.email }));
+    expect(await stored()).toHaveLength(1);
   });
 
   it("dropResets cancels every link of one person", async () => {

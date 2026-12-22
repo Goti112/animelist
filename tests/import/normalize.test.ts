@@ -184,9 +184,9 @@ describe("parseMalExport", () => {
   });
 
   it("answers fast to small files that unzip into millions of tags", () => {
-    const started = performance.now();
     const tags = gzipSync(exportOf("<anime/>".repeat(4_000_000)));
     const ids = gzipSync(exportOf("<anime><series_animedb_id>1</series_animedb_id></anime>".repeat(400_000)));
+    const started = performance.now();
     expect(rejectionReason(tags)).toBe("accepted");
     expect(rejectionReason(ids)).toBe("too_large");
     expect(performance.now() - started).toBeLessThan(3_000);
