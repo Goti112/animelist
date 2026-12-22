@@ -20,3 +20,11 @@ it.each([
   const plan = await db.execute(sql`explain ${query}`);
   expect(JSON.stringify(plan.rows)).toContain(index);
 });
+
+// Otherwise new titles wait in a list, and once it is long Postgres reads the whole catalog.
+it("the title index takes new titles at once", async () => {
+  const { rows } = await db.execute(
+    sql`select reloptions from pg_class where relname = 'anime_titles_idx'`,
+  );
+  expect(JSON.stringify(rows)).toMatch(/fastupdate=(off|false)/);
+});
