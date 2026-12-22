@@ -9,6 +9,7 @@ import {
   AnimeNotFoundError,
   getAnimeUserStats,
   getEntriesFor,
+  getListPage,
   getUserList,
   incrementProgress,
   InvalidProgressError,
@@ -352,5 +353,57 @@ describe("statusChangedAt", () => {
     await setScore(db, "a", animeId, 8);
     await addToList(db, "a", animeId);
     expect(await changed(animeId)).toEqual(OLD);
+  });
+});
+
+describe("getListPage", () => {
+  /** Adds a show to a's list, updated `minutesAgo`. */
+  async function show(title: string, minutesAgo: number, entry: EntryValues = {}, english?: string) {
+    const animeId = await addAnime(db, 12, { titleRomaji: title, titleEnglish: english });
+    const updatedAt = new Date(Date.UTC(2026, 0, 1) - minutesAgo * 60_000);
+    await db.insert(listEntries).values({ userId: "a", animeId, status: "completed", updatedAt, ...entry });
+  }
+  const open = async (options: Partial<Parameters<typeof getListPage>[2]> = {}) => {
+    const page = await getListPage(db, "a", { status: "completed", ...options });
+    return { ...page, titles: page.entries.map((e) => e.anime.titleRomaji) };
+  };
+
+  it("sorts by last update, title or score", async () => {
+    await show("Bleach", 1, { scoreX10: 70 });
+    await show("Zeta", 2, { scoreX10: 90 }, "apple");
+    await show("Akira", 3);
+    expect((await open()).titles).toEqual(["Bleach", "Zeta", "Akira"]);
+    // By the title shown, which is the English one when there is one.
+    expect((await open({ sort: "title" })).titles).toEqual(["Akira", "Zeta", "Bleach"]);
+    expect((await open({ sort: "score" })).titles).toEqual(["Zeta", "Bleach", "Akira"]);
+  });
+
+  it("counts the whole list, whatever is filtered", async () => {
+    await show("Bleach", 1);
+    await show("Akira", 2, { status: "watching" });
+    const page = await open({ query: "nothing" });
+    expect(page).toMatchObject({ titles: [], total: 0, page: 1, pageCount: 1 });
+    expect(page.counts).toEqual({ watching: 1, completed: 1, planning: 0, paused: 0, dropped: 0 });
+  });
+
+  it("filters by any title, literally", async () => {
+    await show("Sousou no Frieren", 1, {}, "Frieren");
+    await show("100%", 2);
+    expect((await open({ query: " SOUSOU " })).titles).toEqual(["Sousou no Frieren"]);
+    expect((await open({ query: "%" })).titles).toEqual(["100%"]);
+  });
+
+  it("gives 50 to a page and clamps the page", async () => {
+    for (let i = 0; i < 51; i++) await show(`Show ${i}`, i);
+    expect(await open()).toMatchObject({ total: 51, page: 1, pageCount: 2 });
+    expect((await open({ page: 2 })).titles).toEqual(["Show 50"]);
+    expect((await open({ page: 99 })).page).toBe(2);
+    expect((await open({ page: NaN })).page).toBe(1);
+  });
+
+  it("never shows someone else's", async () => {
+    const animeId = await addAnime(db, 12);
+    await addToList(db, "b", animeId, "completed");
+    expect(await open()).toMatchObject({ total: 0, titles: [] });
   });
 });

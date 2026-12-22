@@ -36,6 +36,13 @@
       "when": 1797900233017,
       "tag": "0004_nosy_cloak",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797900415837,
+      "tag": "0005_dapper_caretaker",
+      "breakpoints": true
     }
   ]
 }

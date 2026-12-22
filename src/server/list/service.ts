@@ -1,7 +1,8 @@
-import { and, avg, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, avg, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import { type Anime, anime, type ListEntry, listEntries, type ListStatus } from "@/db/schema";
+import { LIST_STATUSES } from "@/lib/list-status";
 import { parseScore } from "./score";
 
 // Every mutation is scoped by (userId, animeId); none takes an entry id. Those that need an
@@ -230,6 +231,89 @@ export async function getUserList(
     .where(and(eq(listEntries.userId, userId), status && eq(listEntries.status, status)))
     .orderBy(desc(listEntries.updatedAt), desc(listEntries.id));
   return rows.map((row) => ({ ...row.entry, anime: row.anime }));
+}
+
+export const LIST_SORTS = ["updated", "title", "score"] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
+
+const LIST_PAGE_SIZE = 50;
+
+const SORT_COLUMNS: Record<ListSort, SQL[]> = {
+  updated: [],
+  title: [sql`lower(coalesce(${anime.titleEnglish}, ${anime.titleRomaji}))`],
+  score: [sql`${listEntries.scoreX10} desc nulls last`],
+};
+
+export interface ListPage {
+  entries: ListEntryWithAnime[];
+  /** How many entries match, on every page. */
+  total: number;
+  page: number;
+  pageCount: number;
+  /** Of the whole list, whatever the filters. */
+  counts: Record<ListStatus, number>;
+}
+
+/** `page` counts from 1; anything out of range gives the closest one. */
+export function clampPage(page: number, pageCount: number): number {
+  return Number.isInteger(page) ? Math.min(Math.max(page, 1), pageCount) : 1;
+}
+
+export async function getListPage(
+  db: Db,
+  userId: string,
+  {
+    status,
+    sort = "updated",
+    query = "",
+    page = 1,
+  }: { status: ListStatus; sort?: ListSort; query?: string; page?: number },
+): Promise<ListPage> {
+  const pattern = `%${query.trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const matching = and(
+    eq(listEntries.userId, userId),
+    eq(listEntries.status, status),
+    query.trim()
+      ? or(
+          ilike(anime.titleRomaji, pattern),
+          ilike(anime.titleEnglish, pattern),
+          ilike(anime.titleNative, pattern),
+        )
+      : undefined,
+  );
+  const [countRows, [{ total }]] = await Promise.all([
+    db
+      .select({ status: listEntries.status, n: count() })
+      .from(listEntries)
+      .where(eq(listEntries.userId, userId))
+      .groupBy(listEntries.status),
+    db
+      .select({ total: count() })
+      .from(listEntries)
+      .innerJoin(anime, eq(anime.id, listEntries.animeId))
+      .where(matching),
+  ]);
+
+  const pageCount = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+  const current = clampPage(page, pageCount);
+  const rows = await db
+    .select({ entry: listEntries, anime })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(matching)
+    .orderBy(...SORT_COLUMNS[sort], desc(listEntries.updatedAt), asc(listEntries.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((current - 1) * LIST_PAGE_SIZE);
+
+  const counts = Object.fromEntries(LIST_STATUSES.map((s) => [s, 0])) as Record<ListStatus, number>;
+  for (const row of countRows) counts[row.status] = row.n;
+  return {
+    entries: rows.map((row) => ({ ...row.entry, anime: row.anime })),
+    total,
+    page: current,
+    pageCount,
+    counts,
+  };
 }
 
 /** The user's entries among `animeIds`, keyed by anime id. */

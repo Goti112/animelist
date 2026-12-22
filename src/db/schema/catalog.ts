@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 export const anime = pgTable("anime", {
   id: serial("id").primaryKey(),
@@ -18,10 +18,15 @@ export const anime = pgTable("anime", {
   description: text("description"),
   averageScore: integer("average_score"),
   isAdult: boolean("is_adult").notNull().default(false),
+  /** How many AniList users have it on their list. */
+  popularity: integer("popularity"),
   nextAiringAt: timestamp("next_airing_at", { withTimezone: true }),
   nextAiringEpisode: integer("next_airing_episode"),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull(),
-});
+}, (t) => [
+  index("anime_season_idx").on(t.seasonYear, t.season),
+  index("anime_next_airing_idx").on(t.nextAiringAt),
+]);
 
 export const genres = pgTable("genres", {
   id: serial("id").primaryKey(),

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { anime, listEntries, type ListStatus } from "@/db/schema";
+import { clampPage } from "@/server/list/service";
 import { getFollowCounts, isFollowing } from "@/server/social/follows";
 import { getProfileByUsername } from "./service";
 import { getProfileStats, type ProfileStats, visibleEntries } from "./stats";
@@ -96,7 +97,7 @@ export async function getProfilePage(
   const counts = stats.byStatus;
   const total = status ? counts[status] : Object.values(counts).reduce((sum, n) => sum + n, 0);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const current = Number.isInteger(page) ? Math.min(Math.max(page, 1), pageCount) : 1;
+  const current = clampPage(page, pageCount);
   const entries = await db
     .select(entryColumns)
     .from(listEntries)
