@@ -8,7 +8,7 @@ export default function NotFound() {
     <main className="page flex flex-col items-start justify-center gap-5">
       <h1 className="page-title">This page could not be found</h1>
       <p className="max-w-prose text-muted">
-        The address may be wrong, or the person changed their username.
+        The address may be wrong. If it was a profile, the person may have changed their username.
       </p>
       <div className="flex flex-wrap gap-2">
         <Link href="/search" className="btn btn-primary">

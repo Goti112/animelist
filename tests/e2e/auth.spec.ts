@@ -150,6 +150,22 @@ test("the form can be used again when the browser brings it back", async ({ page
   await expect(form.getByRole("button")).toBeEnabled();
 });
 
+test("someone new who opens a show can sign up and come back to it", async ({ page }) => {
+  await asOwnVisitor(page);
+  await page.goto("/search?q=frieren");
+  await page.getByRole("link", { name: /Frieren/ }).first().click();
+  await expect(page).toHaveURL(/\/anime\/\d+$/);
+  const show = page.url();
+  await page.locator("main:visible").getByRole("link", { name: "Sign up" }).click();
+  await page.getByLabel("Email").fill(`show${Date.now()}@test.dev`);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByLabel("Username").fill(`s${Date.now()}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(show);
+  await expect(page.getByRole("button", { name: "Add to list", exact: true })).toBeVisible();
+});
+
 test("a username that is taken can be corrected, and an ended session leads to signing in", async ({
   page,
   newVisitor,
