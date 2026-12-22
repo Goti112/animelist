@@ -48,3 +48,4 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 1. Aplicar las migraciones 0003 a 0008 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
 2. Fusionar y esperar al despliegue.
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.
+4. Buscar en los registros «Rate limiting could not determine a client IP». Si aparece, todos comparten el mismo límite de intentos: hay que fijar `advanced.ipAddress.ipAddressHeaders` en `src/server/auth/auth.ts`.

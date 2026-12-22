@@ -117,6 +117,8 @@ test("a forgotten password can be replaced from a mail, once", async ({ page, ne
   await form.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/list/);
 
+  await page.goto("/reset-password");
+  await expect(page.getByText("Open the link from your mail again")).toBeVisible();
   await page.goto(link);
   await page.getByLabel("New password").fill("one-more-battery");
   await page.getByRole("button", { name: "Save password" }).click();
