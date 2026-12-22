@@ -7,6 +7,7 @@ import { authProblem } from "@/lib/auth-problem";
 import { usePending } from "@/components/ui/usePending";
 import { useReady } from "@/components/ui/useReady";
 import { withNext } from "@/lib/next-path";
+import { useGoogle } from "./useGoogle";
 import { useNextPath } from "./useNextPath";
 
 const COPY = {
@@ -38,6 +39,8 @@ export function AuthForm({
   const ready = useReady();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = usePending();
+  const toGoogle = useGoogle();
+  const problem = error ?? (pending ? null : toGoogle.problem);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -93,9 +96,9 @@ export function AuthForm({
             At least 8 characters.
           </p>
         )}
-        {error && (
+        {problem && (
           <p role="alert" className="text-sm font-medium text-danger">
-            {error}
+            {problem}
           </p>
         )}
         <button disabled={!ready || pending} className="btn btn-primary">
@@ -105,13 +108,18 @@ export function AuthForm({
       {google && (
         <button
           type="button"
-          onClick={() =>
-            authClient.signIn.social({
-              provider: "google",
-              callbackURL: next ?? "/list",
-              newUserCallbackURL: withNext("/onboarding", next),
-            })
-          }
+          disabled={!ready || toGoogle.leaving}
+          onClick={() => {
+            setError(null);
+            toGoogle.go(() =>
+              authClient.signIn.social({
+                provider: "google",
+                callbackURL: next ?? "/list",
+                newUserCallbackURL: withNext("/onboarding", next),
+                errorCallbackURL: withNext(`/${mode}`, next),
+              }),
+            );
+          }}
           className="btn"
         >
           Continue with Google

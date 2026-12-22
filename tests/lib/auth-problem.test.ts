@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authProblem } from "@/lib/auth-problem";
+import { authProblem, googleProblem } from "@/lib/auth-problem";
 
 const known = { INVALID_EMAIL_OR_PASSWORD: "Wrong email or password" };
 const problem = (error: Parameters<typeof authProblem>[0]) =>
@@ -26,5 +26,14 @@ describe("authProblem", () => {
     expect(problem({ status: 422, code: "FAILED_TO_CREATE_USER" })).toBe(
       "Couldn't sign you in. Please try again.",
     );
+  });
+});
+
+describe("googleProblem", () => {
+  it("explains what to do, never with the code from the address", () => {
+    expect(googleProblem("?next=%2Ffeed")).toBeNull();
+    expect(googleProblem("?next=%2Ffeed&error=account_not_linked")).toMatch(/connect Google in Settings/);
+    expect(googleProblem("?error=<b>odd</b>")).toBe("That didn't work with Google. Please try again.");
+    expect(googleProblem("?error=constructor")).toBe("That didn't work with Google. Please try again.");
   });
 });
