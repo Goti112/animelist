@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { authProblem } from "@/lib/auth-problem";
+import { useReady } from "@/components/ui/useReady";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -23,6 +24,7 @@ function Problem({ children }: { children: ReactNode }) {
 }
 
 export function ForgotPasswordForm() {
+  const ready = useReady();
   const [state, setState] = useState<"idle" | "pending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +63,7 @@ export function ForgotPasswordForm() {
           <input name="email" type="email" required autoComplete="email" className="field font-normal" />
         </label>
         {error && <Problem>{error}</Problem>}
-        <button disabled={state === "pending"} className="btn btn-primary">
+        <button disabled={!ready || state === "pending"} className="btn btn-primary">
           Send me a link
         </button>
       </form>
@@ -73,6 +75,7 @@ export function ForgotPasswordForm() {
 }
 
 export function ResetPasswordForm() {
+  const ready = useReady();
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
   /** Null until the address has been looked at. */
   const [token, setToken] = useState<string | null>(null);
@@ -159,7 +162,7 @@ export function ResetPasswordForm() {
           At least 8 characters.
         </p>
         {error && <Problem>{error}</Problem>}
-        <button disabled={state === "pending"} className="btn btn-primary">
+        <button disabled={!ready || state === "pending"} className="btn btn-primary">
           Save password
         </button>
       </form>

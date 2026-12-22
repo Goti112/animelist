@@ -132,17 +132,24 @@ test("a forgotten password can be replaced from a mail, once", async ({ page, ne
 });
 
 test.describe("before the scripts load", () => {
-  test.use({ javaScriptEnabled: false });
-
-  for (const path of ["/sign-in", "/sign-up", "/reset-password"]) {
-    test(`${path} never puts the password in the address`, async ({ page }) => {
-      await page.goto(path);
+  for (const path of ["/sign-in", "/sign-up", "/reset-password#token=x"]) {
+    test(`${path} waits, keeping what was typed out of the address`, async ({ page }) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/*.js*", async (route) => {
+        await held;
+        await route.continue().catch(() => {});
+      });
+      await page.goto(path, { waitUntil: "commit" });
       const form = page.locator("main form");
-      const email = form.getByLabel("Email");
-      if (await email.count()) await email.fill("early@test.dev");
-      await form.locator("input[type=password]").fill("correct-horse-battery");
-      await form.getByRole("button").last().click();
-      await page.waitForLoadState();
+      const password = form.locator("input[type=password]");
+      if (!path.includes("reset")) await form.getByLabel("Email").fill("early@test.dev");
+      await password.fill("correct-horse-battery");
+      await password.press("Enter");
+      await expect(form.getByRole("button")).toBeDisabled();
+      release();
+      await expect(form.getByRole("button")).toBeEnabled();
+      await expect(password).toHaveValue("correct-horse-battery");
       expect(page.url()).not.toContain("correct-horse");
     });
   }
