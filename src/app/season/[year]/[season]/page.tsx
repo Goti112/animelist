@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { SeasonGrid, SeasonSwitch } from "@/components/season/SeasonGrid";
 import { GridSkeleton } from "@/components/ui/Skeletons";
@@ -21,6 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 async function PastSeason({ params, searchParams }: Props) {
+  await connection();
   const current = await parse(params);
   if (!current) notFound();
   const { page } = await searchParams;

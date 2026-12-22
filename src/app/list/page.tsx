@@ -53,7 +53,7 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h1 className="page-title">My list</h1>
-        <Link href={`/u/${profile.username}`} className="text-link">
+        <Link href={`/u/${profile.username}`} className="text-link break-all">
           @{profile.username}
         </Link>
       </div>

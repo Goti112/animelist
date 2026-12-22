@@ -3,6 +3,7 @@ import {
   createHttpMalClient,
   getMalClient,
   MalListPrivateError,
+  MalRejectedError,
   MalUnavailableError,
   MalUserNotFoundError,
 } from "@/server/mal/client";
@@ -52,6 +53,7 @@ describe("createHttpMalClient", () => {
   });
 
   it.each([
+    [400, MalRejectedError],
     [404, MalUserNotFoundError],
     [401, MalListPrivateError],
     [403, MalListPrivateError],
@@ -59,6 +61,15 @@ describe("createHttpMalClient", () => {
     [500, MalUnavailableError],
   ])("turns a %i into the right error", async (status, error) => {
     await expect(listWith(fakeFetch(() => json({ error: "x" }, status)))).rejects.toThrow(error);
+  });
+
+  it("never repeats the client id when it is rejected", async () => {
+    const echo = fakeFetch(() => json({ message: `Invalid client id test-id ${"x".repeat(999)}` }, 400));
+    const error: Error = await listWith(echo).then(() => expect.fail(), (e) => e);
+    expect(error.message).toMatch(/Invalid client id/);
+    expect(error.message).not.toContain("test-id");
+    expect(error.message.length).toBeLessThan(300);
+    await expect(listWith(fakeFetch(() => json(null, 400)))).rejects.toThrow(MalRejectedError);
   });
 
   it("treats a network failure and a non-JSON answer as unavailable", async () => {
@@ -111,6 +122,18 @@ describe("getMalClient", () => {
     expect(getMalClient()).toBeNull();
     vi.stubEnv("MAL_CLIENT_ID", "test-id");
     expect(getMalClient()).not.toBeNull();
+  });
+
+  it("forgives the blanks around a pasted client id", async () => {
+    vi.stubEnv("MAL_MOCK", "");
+    vi.stubEnv("MAL_CLIENT_ID", " test-id\n");
+    const fetch = fakeFetch(() => json(page2));
+    vi.stubGlobal("fetch", fetch);
+    await getMalClient()!.getUserList("someone");
+    vi.unstubAllGlobals();
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ "X-MAL-CLIENT-ID": "test-id" });
+    vi.stubEnv("MAL_CLIENT_ID", " ");
+    expect(getMalClient()).toBeNull();
   });
 
   it("serves fixtures with MAL_MOCK=1", async () => {

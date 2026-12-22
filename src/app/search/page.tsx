@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { GenreLinks } from "@/components/anime/GenreLinks";
 import { ShowGrid } from "@/components/anime/ShowGrid";
@@ -14,6 +15,7 @@ import { searchCatalog } from "@/server/catalog/service";
 export const metadata: Metadata = { title: "Search anime" };
 
 async function Results({ query }: { query: string }) {
+  await connection();
   const results = await searchCatalog(getDb(), getAniListClient(), query);
   if (!results.length) {
     return (
@@ -27,6 +29,7 @@ async function Results({ query }: { query: string }) {
 
 /** Before searching: other ways to find something. */
 async function Explore() {
+  await connection();
   const genres = await getGenres(getDb());
   return (
     <section aria-label="Genres" className="flex flex-col gap-4 pt-4">

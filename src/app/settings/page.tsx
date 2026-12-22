@@ -1,13 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { SaveProvider, VisibilityToggle } from "@/components/profile/SaveButton";
+import { ConnectGoogle } from "@/components/settings/ConnectGoogle";
 import { DeleteAccount, PasswordForm, UsernameForm } from "@/components/settings/SettingsForms";
 import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
 import { account } from "@/db/schema";
 import { withNext } from "@/lib/next-path";
+import { googleSignIn } from "@/server/auth/auth";
 import { getUserId } from "@/server/auth/session";
 import { getProfileByUserId } from "@/server/profiles/service";
 
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-4 border-t pt-6 sm:grid-cols-[12rem_1fr]">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t pt-6 sm:grid-cols-[12rem_1fr]">
       <h2 className="section-title">{title}</h2>
       <div className="flex flex-col items-start gap-3">{children}</div>
     </section>
@@ -26,15 +28,16 @@ async function Settings() {
   const userId = await getUserId();
   if (!userId) redirect(withNext("/sign-in", "/settings"));
   const db = getDb();
-  const [profile, passwords] = await Promise.all([
+  const [profile, accounts] = await Promise.all([
     getProfileByUserId(db, userId),
     db
-      .select({ id: account.id })
+      .select({ provider: account.providerId })
       .from(account)
-      .where(and(eq(account.userId, userId), eq(account.providerId, "credential"))),
+      .where(eq(account.userId, userId)),
   ]);
   if (!profile) redirect(withNext("/onboarding", "/settings"));
-  const hasPassword = passwords.length > 0;
+  const has = (provider: string) => accounts.some((one) => one.provider === provider);
+  const hasPassword = has("credential");
 
   return (
     <div className="flex flex-col gap-8">
@@ -54,6 +57,11 @@ async function Settings() {
       {hasPassword && (
         <Section title="Password">
           <PasswordForm />
+        </Section>
+      )}
+      {googleSignIn && (
+        <Section title="Google">
+          <ConnectGoogle connected={has("google")} />
         </Section>
       )}
       <Section title="Your data">

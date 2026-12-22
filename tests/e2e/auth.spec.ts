@@ -150,6 +150,17 @@ test("the form can be used again when the browser brings it back", async ({ page
   await expect(form.getByRole("button")).toBeEnabled();
 });
 
+test("someone Google sends back is told what to do, until they try again", async ({ page }) => {
+  await asOwnVisitor(page);
+  await page.goto("/sign-in?next=%2Ffeed&error=account_not_linked");
+  const alert = page.locator("main").getByRole("alert");
+  await expect(alert).toContainText("connect Google in Settings");
+  await page.getByLabel("Email").fill("nobody@test.dev");
+  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(alert).toHaveText("Wrong email or password");
+});
+
 test("someone new who opens a show can sign up and come back to it", async ({ page }) => {
   await asOwnVisitor(page);
   await page.goto("/search?q=frieren");

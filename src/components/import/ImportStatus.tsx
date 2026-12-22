@@ -14,6 +14,8 @@ const ERRORS: Record<ImportErrorCode, string> = {
   list_private:
     "That list is private. On MyAnimeList you can export it and upload the file instead.",
   source_unavailable: "The service didn't answer. Try again in a few minutes.",
+  source_rejected:
+    "Importing by username isn't working right now. You can export your list there and upload the file instead.",
   interrupted: STOPPED,
   unexpected: STOPPED,
 };
