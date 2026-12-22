@@ -63,6 +63,15 @@ describe("createHttpMalClient", () => {
     await expect(listWith(fakeFetch(() => json({ error: "x" }, status)))).rejects.toThrow(error);
   });
 
+  it("never repeats the client id when it is rejected", async () => {
+    const echo = fakeFetch(() => json({ message: `Invalid client id test-id ${"x".repeat(999)}` }, 400));
+    const error: Error = await listWith(echo).then(() => expect.fail(), (e) => e);
+    expect(error.message).toMatch(/Invalid client id/);
+    expect(error.message).not.toContain("test-id");
+    expect(error.message.length).toBeLessThan(300);
+    await expect(listWith(fakeFetch(() => json(null, 400)))).rejects.toThrow(MalRejectedError);
+  });
+
   it("treats a network failure and a non-JSON answer as unavailable", async () => {
     await expect(listWith(fakeFetch())).rejects.toThrow(MalUnavailableError);
     await expect(listWith(fakeFetch(() => new Response("<html>")))).rejects.toThrow(

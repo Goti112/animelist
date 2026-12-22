@@ -98,6 +98,11 @@ it("Google joins an account with a password only from inside it", async () => {
   expect((await throughGoogle("link-social", ana, { cookie })).to).toBe("/list");
   expect(await ways()).toEqual(["credential", "google"]);
   expect(await throughGoogle("sign-in/social", ana)).toEqual({ to: "/list", signedIn: true });
+
+  // The address may have changed hands since.
+  const successor = await throughGoogle("sign-in/social", { ...ana, sub: "google-successor" });
+  expect(successor).toEqual({ to: "/sign-in?next=%2Ffeed&error=account_not_linked", signedIn: false });
+  expect(await ways()).toEqual(["credential", "google"]);
 }, 30_000);
 
 it("coming back from Google with a problem ends on our own page", async () => {

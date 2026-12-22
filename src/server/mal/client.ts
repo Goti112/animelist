@@ -65,8 +65,9 @@ export function createHttpMalClient({
       throw new MalUnavailableError("MyAnimeList request failed", { cause });
     }
     if (response.status === 400) {
-      const { message } = await response.json().catch(() => ({}));
-      throw new MalRejectedError(`MyAnimeList rejected the request: ${message}`);
+      const answer = await response.json().catch(() => null);
+      const reason = String(answer?.message).replaceAll(clientId, "<client id>").slice(0, 200);
+      throw new MalRejectedError(`MyAnimeList rejected the request: ${reason}`);
     }
     if (response.status === 404) throw new MalUserNotFoundError();
     if (response.status === 401 || response.status === 403) throw new MalListPrivateError();
