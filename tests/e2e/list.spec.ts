@@ -43,10 +43,16 @@ test("quick taps on +1 all count", async ({ page }) => {
   await openFromSearch(page, "one piece", /ONE PIECE/);
   await page.getByRole("button", { name: "Add to list" }).click();
   const plusOne = page.getByRole("button", { name: "+1" });
+  // Taps are sent one after another, and a full page load drops those still waiting.
+  let answered = 0;
+  page.on("response", (r) => {
+    if (r.request().method() === "POST" && r.ok()) answered++;
+  });
   await plusOne.click();
   await plusOne.click();
   await plusOne.click();
   await expect(page.getByText("3 / ?")).toBeVisible();
+  await expect.poll(() => answered).toBe(3);
 
   await expect(async () => {
     await page.goto("/list");
