@@ -156,3 +156,19 @@ describe("mergeImportedEntry, show already on the list", () => {
     expect(await entryOf("b", animeId)).toEqual(before);
   });
 });
+
+describe("statusChangedAt", () => {
+  const OLD = new Date("2020-01-01T00:00:00Z");
+
+  it("is empty for imported shows and when an import changes the status", async () => {
+    expect((await merge(12, null, {})).row.statusChangedAt).toBeNull();
+    const { row } = await merge(12, { progress: 1, statusChangedAt: OLD }, { status: "completed" });
+    expect(row).toMatchObject({ status: "completed", statusChangedAt: null });
+  });
+
+  it("stays when the import keeps the status", async () => {
+    const local = { progress: 1, statusChangedAt: OLD };
+    expect((await merge(12, local, { progress: 3 })).row.statusChangedAt).toEqual(OLD);
+    expect((await merge(12, local, { scoreX10: 80 })).row.statusChangedAt).toEqual(OLD);
+  });
+});

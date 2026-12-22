@@ -7,6 +7,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   smallint,
   text,
@@ -59,6 +60,11 @@ export const listEntries = pgTable(
     isFavorite: boolean("is_favorite").notNull().default(false),
     /** 1–10 for the user's favourites, in the order shown; gaps are fine. */
     favoritePosition: smallint("favorite_position"),
+    /**
+     * When the user last moved the show to another status; null if an import did. Feeds the
+     * activity of their followers. In milliseconds, like the JavaScript dates it is paged by.
+     */
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true, precision: 3 }),
     startedAt: date("started_at"),
     finishedAt: date("finished_at"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -68,6 +74,7 @@ export const listEntries = pgTable(
     unique("list_entries_user_anime_unique").on(t.userId, t.animeId),
     unique("list_entries_user_favorite_unique").on(t.userId, t.favoritePosition),
     index("list_entries_user_status_idx").on(t.userId, t.status),
+    index("list_entries_user_activity_idx").on(t.userId, t.statusChangedAt),
     check("list_entries_progress_check", sql`${t.progress} >= 0`),
     check("list_entries_favorite_check", sql`${t.favoritePosition} BETWEEN 1 AND 10`),
     check("list_entries_score_check", validScore(t.scoreX10)),
@@ -75,6 +82,24 @@ export const listEntries = pgTable(
     check("list_entries_animation_check", validScore(t.animationX10)),
     check("list_entries_music_check", validScore(t.musicX10)),
     check("list_entries_characters_check", validScore(t.charactersX10)),
+  ],
+);
+
+export const follows = pgTable(
+  "follows",
+  {
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    followeeId: text("followee_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followerId, t.followeeId] }),
+    index("follows_followee_idx").on(t.followeeId),
+    check("follows_not_self_check", sql`${t.followerId} <> ${t.followeeId}`),
   ],
 );
 

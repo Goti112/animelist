@@ -30,6 +30,7 @@ export async function mergeImportedEntry(
   const advances = sql`((excluded.status = 'completed' AND ${local.status} <> 'completed') OR excluded.progress > ${local.progress})`;
   const furthest = sql`GREATEST(excluded.progress, ${local.progress})`;
   const nextStatus = sql`CASE WHEN ${furthest} >= ${episodes}::int THEN 'completed' ELSE excluded.status END`;
+  const mergedStatus = sql`CASE WHEN ${advances} THEN ${nextStatus} ELSE ${local.status} END`;
   const fillsGap = sql`(
     (${local.scoreX10} IS NULL AND excluded.score_x10 IS NOT NULL)
     OR (${local.startedAt} IS NULL AND excluded.started_at IS NOT NULL)
@@ -51,7 +52,9 @@ export async function mergeImportedEntry(
       target: [listEntries.userId, listEntries.animeId],
       set: {
         progress: sql`CASE WHEN ${advances} THEN ${furthest} ELSE ${local.progress} END`,
-        status: sql`CASE WHEN ${advances} THEN ${nextStatus} ELSE ${local.status} END`,
+        status: mergedStatus,
+        // Imports are not news for the user's followers.
+        statusChangedAt: sql`CASE WHEN ${mergedStatus} = ${local.status} THEN ${local.statusChangedAt} END`,
         scoreX10: sql`COALESCE(${local.scoreX10}, excluded.score_x10)`,
         startedAt: sql`COALESCE(${local.startedAt}, excluded.started_at)`,
         finishedAt: sql`COALESCE(${local.finishedAt}, excluded.finished_at)`,
