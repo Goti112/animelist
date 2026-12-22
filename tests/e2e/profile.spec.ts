@@ -120,6 +120,7 @@ test("the year in review counts what was finished, and visitors can see it", asy
   await expect(visitor.getByText("Shows finished", { exact: true })).toBeVisible();
   await visitor.goto(`/u/${username}/year/2025`);
   await expect(visitor.getByText("Nothing finished in 2025")).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "2026", exact: true })).toBeVisible();
   await visitor.goto(`/u/${username}/year/99999`);
   await expect(visitor.getByText("This page could not be found")).toBeVisible();
 });

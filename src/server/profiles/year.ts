@@ -13,6 +13,9 @@ export type YearPage =
       kind: "visible";
       username: string;
       isOwner: boolean;
+      isPublic: boolean;
+      /** Whether adult shows are counted, which only the owner sees. */
+      hasAdult: boolean;
       /** Shows finished that year; the rest of the numbers are about these. */
       finished: number;
       episodes: number;
@@ -34,25 +37,29 @@ export type YearPage =
       years: number[];
     };
 
-const finishedEntries = (userId: string, includeAdult: boolean) =>
-  and(
+interface Scope {
+  includeAdult: boolean;
+  now?: Date;
+}
+
+/** Leaves out dates that can only be slips; the year begins 14 hours earlier in Kiribati. */
+function finishedEntries(userId: string, { includeAdult, now = new Date() }: Scope) {
+  const thisYear = new Date(now.getTime() + 14 * 3_600_000).getUTCFullYear();
+  return and(
     visibleEntries(userId, includeAdult),
     eq(listEntries.status, "completed"),
-    isNotNull(listEntries.finishedAt),
+    between(listEntries.finishedAt, "1900-01-01", `${thisYear}-12-31`),
   );
+}
 
 /** The years with something finished that may be shown, latest first. */
-export async function getYears(
-  db: Db,
-  userId: string,
-  { includeAdult }: { includeAdult: boolean },
-): Promise<number[]> {
+export async function getYears(db: Db, userId: string, scope: Scope): Promise<number[]> {
   const year = sql<number>`extract(year from ${listEntries.finishedAt})::int`;
   const rows = await db
     .selectDistinct({ year })
     .from(listEntries)
     .innerJoin(anime, eq(anime.id, listEntries.animeId))
-    .where(finishedEntries(userId, includeAdult))
+    .where(finishedEntries(userId, scope))
     .orderBy(desc(year));
   return rows.map((row) => row.year);
 }
@@ -60,7 +67,12 @@ export async function getYears(
 /** What somebody finished in a year, as `viewerId` may see it; null if there is no such user. */
 export async function getYearPage(
   db: Db,
-  { username, viewerId, year }: { username: string; viewerId: string | null; year: number },
+  {
+    username,
+    viewerId,
+    year,
+    now,
+  }: { username: string; viewerId: string | null; year: number; now?: Date },
 ): Promise<YearPage | null> {
   const profile = await getProfileByUsername(db, username);
   if (!profile) return null;
@@ -68,8 +80,9 @@ export async function getYearPage(
   const isOwner = viewerId === userId;
   if (!profile.isPublic && !isOwner) return { kind: "private", username: profile.username };
 
+  const scope = { includeAdult: isOwner, now };
   const thatYear = and(
-    finishedEntries(userId, isOwner),
+    finishedEntries(userId, scope),
     between(listEntries.finishedAt, `${year}-01-01`, `${year}-12-31`),
   );
   const month = sql<number>`extract(month from ${listEntries.finishedAt})::int`;
@@ -85,6 +98,7 @@ export async function getYearPage(
           ),
         scored: count(listEntries.scoreX10),
         scores: sql`coalesce(sum(${listEntries.scoreX10}), 0)`.mapWith(Number),
+        adult: sql`count(*) filter (where ${anime.isAdult})`.mapWith(Number),
       })
       .from(listEntries)
       .innerJoin(anime, eq(anime.id, listEntries.animeId))
@@ -114,17 +128,19 @@ export async function getYearPage(
       .groupBy(genres.id)
       .orderBy(desc(count()), asc(genres.name))
       .limit(TOP_GENRES),
-    getYears(db, userId, { includeAdult: isOwner }),
+    getYears(db, userId, scope),
   ]);
 
   const months = Array<number>(12).fill(0);
   for (const row of rows) months[row.month - 1] = row.count;
-  const total = (key: "count" | "episodes" | "minutes" | "scored" | "scores") =>
+  const total = (key: "count" | "episodes" | "minutes" | "scored" | "scores" | "adult") =>
     rows.reduce((sum, row) => sum + row[key], 0);
   return {
     kind: "visible",
     username: profile.username,
     isOwner,
+    isPublic: profile.isPublic,
+    hasAdult: total("adult") > 0,
     finished: total("count"),
     episodes: total("episodes"),
     minutes: total("minutes"),
