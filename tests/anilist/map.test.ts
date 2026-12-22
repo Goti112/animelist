@@ -23,6 +23,8 @@ describe("mapMedia", () => {
       nextAiringEpisode: null,
     });
     expect(genres).toEqual(finished.genres);
+    expect(anime.isAdult).toBe(false);
+    expect(mapMedia({ ...finished, isAdult: true }).anime.isAdult).toBe(true);
   });
 
   it("keeps only animation studios", () => {

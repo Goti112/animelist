@@ -13,6 +13,7 @@ const MEDIA_FIELDS = /* GraphQL */ `
     bannerImage
     description(asHtml: false)
     averageScore
+    isAdult
     genres
     studios { nodes { id name isAnimationStudio } }
     nextAiringEpisode { airingAt episode }
