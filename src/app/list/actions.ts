@@ -11,9 +11,11 @@ import {
   addToList,
   AnimeNotFoundError,
   incrementProgress,
+  InvalidDateError,
   InvalidProgressError,
   removeFromList,
   setCategoryScores,
+  setDates,
   setProgress,
   setScore,
   setStatus,
@@ -25,6 +27,9 @@ export type ActionResult = { ok: true; entry: ListEntry | null } | { ok: false; 
 const animeIdSchema = z.number().int().positive().max(2_147_483_647);
 const statusSchema = z.enum(listStatus.enumValues);
 const categorySchema = z.enum(SCORE_CATEGORIES);
+
+const dateSchema = z.enum(["startedAt", "finishedAt"]);
+export type EntryDate = z.infer<typeof dateSchema>;
 
 class InvalidInputError extends Error {}
 
@@ -56,7 +61,8 @@ async function run(
     if (
       error instanceof InvalidInputError ||
       error instanceof InvalidScoreError ||
-      error instanceof InvalidProgressError
+      error instanceof InvalidProgressError ||
+      error instanceof InvalidDateError
     ) {
       return { ok: false, error: "invalid" };
     }
@@ -97,6 +103,17 @@ export async function setCategoryScoreAction(
 ): Promise<ActionResult> {
   return run(animeId, (userId, id) =>
     setCategoryScores(getDb(), userId, id, { [parse(categorySchema, category)]: score }),
+  );
+}
+
+/** `date` as YYYY-MM-DD, or null to clear it. */
+export async function setDateAction(
+  animeId: number,
+  which: EntryDate,
+  date: string | null,
+): Promise<ActionResult> {
+  return run(animeId, (userId, id) =>
+    setDates(getDb(), userId, id, { [parse(dateSchema, which)]: date }),
   );
 }
 

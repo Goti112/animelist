@@ -165,3 +165,24 @@ test("choosing with the keyboard saves only the final option", async ({ page }) 
   await expect(page).toHaveURL(/sort=score/);
   await expect(sort).toBeFocused();
 });
+
+test("correct the dates of a show, and browse its genre", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "frieren", /Frieren/);
+  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByLabel("Finished").fill("2026-02-01");
+  await saved(page, () => page.getByLabel("Finished").blur());
+  await page.getByLabel("Started").fill("2026-01-05");
+  await saved(page, () => page.getByLabel("Started").blur());
+  await page.reload();
+  await expect(page.getByLabel("Started")).toHaveValue("2026-01-05");
+  await expect(page.getByLabel("Finished")).toHaveValue("2026-02-01");
+
+  await page.getByRole("link", { name: "Fantasy" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Fantasy" })).toBeVisible();
+  const show = page.getByRole("listitem").filter({ hasText: "Frieren" });
+  await expect(show.getByText("On your list")).toBeVisible();
+  const response = await page.goto("/genre/nope");
+  expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  await expect(page.getByText("This page could not be found")).toBeVisible();
+});

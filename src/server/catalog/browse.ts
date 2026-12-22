@@ -1,6 +1,7 @@
-import { and, count, eq, gt, lt } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, lt, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { type Anime, anime } from "@/db/schema";
+import { type Anime, anime, animeGenres, genres } from "@/db/schema";
+import { genreSlug } from "@/lib/genre";
 import type { Season } from "@/server/anilist/client";
 import { clampPage } from "@/server/list/service";
 import { bestKnownFirst } from "./service";
@@ -44,27 +45,66 @@ export async function getAiringThisWeek(db: Db, now: Date): Promise<AiringShow[]
     .sort((a, b) => a.nextAiringAt.getTime() - b.nextAiringAt.getTime() || a.id - b.id);
 }
 
-export async function getSeasonShows(
+export interface ShowPage {
+  shows: Anime[];
+  page: number;
+  pageCount: number;
+}
+type PageRequest = { page?: number; pageSize?: number };
+
+/** One page of the shows that match, best known first; adult ones never do. */
+async function pageOfShows(
   db: Db,
-  { season, year }: SeasonOfYear,
-  { page = 1, pageSize = 48 }: { page?: number; pageSize?: number } = {},
-): Promise<{ shows: Anime[]; page: number; pageCount: number }> {
-  const inSeason = and(
-    eq(anime.seasonYear, year),
-    eq(anime.season, season),
-    eq(anime.isAdult, false),
-  );
-  const [{ total }] = await db.select({ total: count() }).from(anime).where(inSeason);
+  matches: SQL | undefined,
+  { page = 1, pageSize = 48 }: PageRequest,
+): Promise<ShowPage> {
+  const where = and(matches, eq(anime.isAdult, false));
+  const [{ total }] = await db.select({ total: count() }).from(anime).where(where);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const current = clampPage(page, pageCount);
   const shows = await db
     .select()
     .from(anime)
-    .where(inSeason)
+    .where(where)
     .orderBy(...bestKnownFirst)
     .limit(pageSize)
     .offset((current - 1) * pageSize);
   return { shows, page: current, pageCount };
+}
+
+export async function getSeasonShows(
+  db: Db,
+  { season, year }: SeasonOfYear,
+  request: PageRequest = {},
+): Promise<ShowPage> {
+  return pageOfShows(db, and(eq(anime.seasonYear, year), eq(anime.season, season)), request);
+}
+
+export interface Genre {
+  name: string;
+  slug: string;
+}
+
+export async function getGenres(db: Db): Promise<Genre[]> {
+  const rows = await db.select({ name: genres.name }).from(genres).orderBy(asc(genres.name));
+  return rows.map(({ name }) => ({ name, slug: genreSlug(name) }));
+}
+
+/** Null when no genre has that slug. */
+export async function getGenreShows(
+  db: Db,
+  slug: string,
+  request: PageRequest = {},
+): Promise<(ShowPage & { name: string }) | null> {
+  // There are about twenty.
+  const name = (await getGenres(db)).find((genre) => genre.slug === slug)?.name;
+  if (!name) return null;
+  const tagged = db
+    .select({ id: animeGenres.animeId })
+    .from(animeGenres)
+    .innerJoin(genres, eq(genres.id, animeGenres.genreId))
+    .where(eq(genres.name, name));
+  return { name, ...(await pageOfShows(db, inArray(anime.id, tagged), request)) };
 }
 
 /** The season `by` places after (or before) this one. */

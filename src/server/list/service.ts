@@ -19,6 +19,10 @@ export class InvalidProgressError extends Error {
   override name = "InvalidProgressError";
 }
 
+export class InvalidDateError extends Error {
+  override name = "InvalidDateError";
+}
+
 export type ListEntryWithAnime = ListEntry & { anime: Anime };
 
 /** Today in UTC, as stored in `date` columns. */
@@ -230,6 +234,39 @@ export async function setCategoryScores(
     animationX10: parse(input.animation),
     musicX10: parse(input.music),
     charactersX10: parse(input.characters),
+  });
+}
+
+function parseDate(input: unknown): string | null {
+  if (input === null) return null;
+  const valid =
+    typeof input === "string" &&
+    /^(19|20|21)\d\d-\d\d-\d\d$/.test(input) &&
+    // February 30th becomes a day in March.
+    new Date(`${input}T00:00:00Z`).getTime() > -Infinity &&
+    new Date(`${input}T00:00:00Z`).toISOString().startsWith(input);
+  if (!valid) throw new InvalidDateError("Dates are written as YYYY-MM-DD");
+  return input;
+}
+
+/** A date left out (or undefined) stays as it is; null clears it. */
+export async function setDates(
+  db: Db,
+  userId: string,
+  animeId: number,
+  input: { startedAt?: unknown; finishedAt?: unknown },
+): Promise<ListEntry | null> {
+  const [entry] = await db.select().from(listEntries).where(ownEntry(userId, animeId));
+  if (!entry) return null;
+  const startedAt = input.startedAt === undefined ? entry.startedAt : parseDate(input.startedAt);
+  const finishedAt =
+    input.finishedAt === undefined ? entry.finishedAt : parseDate(input.finishedAt);
+  if (startedAt && finishedAt && startedAt > finishedAt) {
+    throw new InvalidDateError("A show cannot be finished before it is started");
+  }
+  return updateEntry(db, userId, animeId, {
+    ...(input.startedAt !== undefined && { startedAt }),
+    ...(input.finishedAt !== undefined && { finishedAt }),
   });
 }
 

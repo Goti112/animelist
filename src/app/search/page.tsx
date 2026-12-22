@@ -1,26 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ShowCard } from "@/components/anime/ShowCard";
-import { AddToListButton, OnYourList } from "@/components/list/AddToListButton";
+import { GenreLinks } from "@/components/anime/GenreLinks";
+import { ShowGrid } from "@/components/anime/ShowGrid";
 import { SearchBox } from "@/components/search/SearchBox";
 import { Empty } from "@/components/ui/Empty";
 import { GridSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
-import { formatLabel } from "@/lib/season";
 import { getAniListClient } from "@/server/anilist/client";
-import { getUserId } from "@/server/auth/session";
+import { getGenres } from "@/server/catalog/browse";
 import { searchCatalog } from "@/server/catalog/service";
-import { getEntriesFor } from "@/server/list/service";
 
 export const metadata: Metadata = { title: "Search anime" };
 
 async function Results({ query }: { query: string }) {
-  const db = getDb();
-  const [results, userId] = await Promise.all([
-    searchCatalog(db, getAniListClient(), query),
-    getUserId(),
-  ]);
+  const results = await searchCatalog(getDb(), getAniListClient(), query);
   if (!results.length) {
     return (
       <Empty title={`No anime found for “${query}”`}>
@@ -28,22 +22,24 @@ async function Results({ query }: { query: string }) {
       </Empty>
     );
   }
-  const entries = userId ? await getEntriesFor(db, userId, results.map((a) => a.id)) : new Map();
+  return <ShowGrid shows={results} />;
+}
 
+/** Before searching: other ways to find something. */
+async function Explore() {
+  const genres = await getGenres(getDb());
   return (
-    <ul className="show-grid">
-      {results.map((anime) => (
-        <li key={anime.id}>
-          <ShowCard show={anime}>
-            <span className="text-sm text-muted">
-              {[formatLabel(anime.format), anime.seasonYear].filter(Boolean).join(" · ")}
-            </span>
-            {userId &&
-              (entries.has(anime.id) ? <OnYourList /> : <AddToListButton animeId={anime.id} />)}
-          </ShowCard>
-        </li>
-      ))}
-    </ul>
+    <section aria-label="Genres" className="flex flex-col gap-4 pt-4">
+      <h2 className="section-title">Or browse by genre</h2>
+      <GenreLinks names={genres.map((genre) => genre.name)} />
+      <p className="text-muted">
+        You can also{" "}
+        <Link href="/season" className="text-link">
+          see what is on this season
+        </Link>
+        .
+      </p>
+    </section>
   );
 }
 
@@ -57,12 +53,10 @@ async function Search({ searchParams }: { searchParams: PageProps<"/search">["se
           <Results query={query} />
         </Suspense>
       ) : (
-        <p className="text-muted">
-          {query ? "Type at least 2 letters." : "Not sure what to look for?"}{" "}
-          <Link href="/season" className="text-link">
-            See what is on this season
-          </Link>
-        </p>
+        <>
+          {query && <p className="text-muted">Type at least 2 letters.</p>}
+          <Explore />
+        </>
       )}
     </>
   );

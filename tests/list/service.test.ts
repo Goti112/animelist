@@ -12,9 +12,11 @@ import {
   getListPage,
   getUserList,
   incrementProgress,
+  InvalidDateError,
   InvalidProgressError,
   removeFromList,
   setCategoryScores,
+  setDates,
   setProgress,
   setScore,
   setStatus,
@@ -460,4 +462,30 @@ describe("completing a show by mistake", () => {
 it("a null byte in the title filter matches as if it were not there", async () => {
   await given(12);
   expect((await getListPage(db, "a", { status: "watching", query: "\0" })).total).toBe(1);
+});
+
+describe("setDates", () => {
+  it("sets one date without touching the other, and clears it", async () => {
+    const animeId = await given(12, { startedAt: "2026-01-01" });
+    expect(await setDates(db, "a", animeId, { finishedAt: "2026-02-01" })).toMatchObject({
+      startedAt: "2026-01-01",
+      finishedAt: "2026-02-01",
+    });
+    expect(await setDates(db, "a", animeId, { startedAt: null })).toMatchObject({
+      startedAt: null,
+      finishedAt: "2026-02-01",
+    });
+  });
+
+  it("refuses what is not a date, and finishing before starting", async () => {
+    const animeId = await given(12, { startedAt: "2026-03-01" });
+    for (const finishedAt of ["2026-02-30", "yesterday", "0001-01-01", "2026-02-28", 5]) {
+      await expect(setDates(db, "a", animeId, { finishedAt })).rejects.toThrow(InvalidDateError);
+    }
+    expect((await entryOf("a", animeId)).finishedAt).toBeNull();
+  });
+
+  it("is null for a show not on the list", async () => {
+    expect(await setDates(db, "b", await given(12), { startedAt: "2026-01-01" })).toBeNull();
+  });
 });
