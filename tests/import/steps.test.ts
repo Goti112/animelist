@@ -70,6 +70,14 @@ describe("mergeBatch, when something goes wrong", () => {
   };
   const jobOf = async () => (await createImportJob(db, "a", { source: "mal" })).job.id;
 
+  it("keeps the first of two entries for the same show, and everything else", async () => {
+    const jobId = await jobOf();
+    const [first, second] = await batchOf(2);
+    await mergeBatch(jobId, "a", [first, { ...first, entry: entry(9) }, second], 0);
+    expect(await getUserList(db, "a")).toHaveLength(2);
+    expect(await getLatestImport(db, "a")).toMatchObject({ processed: 3, added: 2, unchanged: 1 });
+  });
+
   it("saves nothing of a batch cut short, so that the step can be retried", async () => {
     const jobId = await jobOf();
     const [first, second] = await batchOf(2);

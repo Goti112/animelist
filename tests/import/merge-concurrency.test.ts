@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { mergeImportedEntry } from "@/server/import/merge";
 import { addToList, getEntriesFor, incrementProgress, setProgress } from "@/server/list/service";
 import { createRealTestDb } from "../helpers/real-postgres";
+import { mergeOne } from "../helpers/merge";
 import { addAnime, addUser } from "../helpers/seed";
 
 const serverUrl = process.env.TEST_DATABASE_URL;
@@ -26,7 +26,7 @@ describe.skipIf(!serverUrl)("merging while the user taps +1", () => {
       await setProgress(db, "a", id, 10);
       await Promise.all([
         incrementProgress(db, "a", id),
-        mergeImportedEntry(
+        mergeOne(
           db,
           "a",
           { id, episodes: 24 },
