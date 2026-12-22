@@ -27,13 +27,18 @@ describe.skipIf(!serverUrl)("setFavorites over concurrent connections", () => {
       shows.push(await addAnime(db, 12));
       await addToList(db, "a", shows[i]);
     }
-    const orders = shows.map((_, i) => [...shows.slice(i), ...shows.slice(0, i)].slice(0, 10 - (i % 3)));
-    await Promise.all(orders.map((ids) => setFavorites(db, "a", ids)));
-    const rows = await db
-      .select({ animeId: listEntries.animeId })
-      .from(listEntries)
-      .where(and(eq(listEntries.userId, "a"), isNotNull(listEntries.favoritePosition)))
-      .orderBy(asc(listEntries.favoritePosition));
-    expect(orders).toContainEqual(rows.map((row) => row.animeId));
+    // Many rounds: a single one can come out right by luck.
+    for (let round = 0; round < 20; round++) {
+      const orders = [0, 3, 7, 5].map((shift) =>
+        [...shows.slice(shift), ...shows.slice(0, shift)].slice(0, 10 - ((round + shift) % 4)),
+      );
+      await Promise.all(orders.map((ids) => setFavorites(db, "a", ids)));
+      const rows = await db
+        .select({ animeId: listEntries.animeId })
+        .from(listEntries)
+        .where(and(eq(listEntries.userId, "a"), isNotNull(listEntries.favoritePosition)))
+        .orderBy(asc(listEntries.favoritePosition));
+      expect(orders).toContainEqual(rows.map((row) => row.animeId));
+    }
   });
 });

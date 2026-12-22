@@ -24,6 +24,16 @@ test("share a profile, then make it private", async ({ page, browser }) => {
   await favorites.getByRole("button", { name: "Remove ONE PIECE from favourites" }).click();
   await expect(favorites.getByRole("listitem")).toHaveCount(1);
 
+  // In a row, without waiting for the page to catch up.
+  await favorites.getByRole("button", { name: /Remove Frieren/ }).click();
+  await list.getByRole("button", { name: "Add ONE PIECE to favourites" }).click();
+  await list.getByRole("button", { name: /Add Frieren.* to favourites/ }).click();
+  await expect(favorites.getByRole("listitem")).toContainText(["ONE PIECE", "Frieren"]);
+  await page.reload();
+  await expect(favorites.getByRole("listitem")).toContainText(["ONE PIECE", "Frieren"]);
+  await favorites.getByRole("button", { name: "Remove ONE PIECE from favourites" }).click();
+  await expect(favorites.getByRole("listitem")).toHaveCount(1);
+
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
   await expect(visitor.getByRole("heading", { level: 1, name: /^@l\d+$/ })).toBeVisible();
