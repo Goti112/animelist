@@ -287,3 +287,24 @@ test.describe("on a Mac", () => {
     await expect(status).toBeFocused();
   });
 });
+
+test("a choice made before the scripts load does not stay as if it were saved", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "frieren", /Frieren/);
+  await saved(page, () => page.getByRole("button", { name: "Add to list", exact: true }).click());
+  await expect(page.getByLabel("Status")).toBeVisible();
+  const before = await page.getByLabel("Status").inputValue();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*.js*", async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await page.reload({ waitUntil: "commit" });
+  await page.getByLabel("Status").selectOption("dropped");
+  await page.getByLabel("Started").fill("2020-01-02");
+  release();
+  await expect(page.getByLabel("Status")).toHaveValue(before);
+  await expect(page.getByLabel("Started")).not.toHaveValue("2020-01-02");
+});

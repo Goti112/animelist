@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 
 /**
  * Give it `value` as its key too, so that a new one replaces whatever was typed.
@@ -22,6 +22,15 @@ export function DateField({
 }) {
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
+
+  // A date typed before the scripts loaded was never saved: don't show it as if it was.
+  const reset = useCallback(
+    (input: HTMLInputElement) => {
+      input.value = value ?? "";
+      return () => setError(null);
+    },
+    [value],
+  );
 
   function leave({ value: typed, validity }: HTMLInputElement) {
     // Half a date counts as empty, but must not clear the one there was.
@@ -47,6 +56,7 @@ export function DateField({
       <label className="flex flex-col gap-1 text-muted">
         {label}
         <input
+          ref={reset}
           type="date"
           defaultValue={value ?? ""}
           min={min ?? "1960-01-01"}

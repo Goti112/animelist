@@ -16,8 +16,15 @@ describe("authProblem", () => {
     expect(problem({ status: 429 })).toBe("Too many tries. Wait a minute and try again.");
   });
 
-  it("passes on what was wrong with the data, but not the server's own failures", () => {
-    expect(problem({ status: 400, message: "Password too long" })).toBe("Password too long");
-    expect(problem({ status: 500, message: "relation does not exist" })).not.toMatch(/relation/);
+  it("says what was wrong with the data in words for people", () => {
+    expect(problem({ status: 400, code: "PASSWORD_TOO_LONG" })).toMatch(/too long/);
+    expect(problem({ status: 400, code: "VALIDATION_ERROR" })).toMatch(/email address/);
+    expect(problem({ status: 401, code: "UNAUTHORIZED" })).toMatch(/session has ended/);
+  });
+
+  it("keeps any other message of the server to itself", () => {
+    expect(problem({ status: 422, code: "FAILED_TO_CREATE_USER" })).toBe(
+      "Couldn't sign you in. Please try again.",
+    );
   });
 });

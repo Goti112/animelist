@@ -32,6 +32,10 @@ export function CommitSelect({
   return (
     <select
       {...props}
+      ref={(select) => {
+        // Something chosen before the scripts loaded was never reported: don't show it as if it was.
+        if (select) select.value = draft ?? value;
+      }}
       value={draft ?? value}
       onPointerDown={() => {
         stepping.current = false;
