@@ -3,6 +3,8 @@ import {
   addToListAction,
   incrementAction,
   removeAction,
+  setCategoryScoreAction,
+  setProgressAction,
   setScoreAction,
   setStatusAction,
 } from "@/app/list/actions";
@@ -76,6 +78,25 @@ describe("list actions", () => {
     await setScore(db, "a", animeId, 8);
     expect(await setScoreAction(animeId, 7.3)).toEqual({ ok: false, error: "invalid" });
     expect((await stored())?.scoreX10).toBe(80);
+  });
+
+  it("set the progress and the category scores", async () => {
+    await addToList(db, "a", animeId, "watching");
+    expect(await setProgressAction(animeId, 7)).toMatchObject({ ok: true, entry: { progress: 7 } });
+    expect(await setCategoryScoreAction(animeId, "music", "9.5")).toMatchObject({
+      ok: true,
+      entry: { musicX10: 95, storyX10: null, scoreX10: null },
+    });
+    expect(await setCategoryScoreAction(animeId, "music", "")).toMatchObject({
+      ok: true,
+      entry: { musicX10: null },
+    });
+    const invalid = { ok: false, error: "invalid" };
+    for (const n of [-1, 1.5, "7", null, NaN]) {
+      expect(await setProgressAction(animeId, n as never)).toEqual(invalid);
+    }
+    expect(await setCategoryScoreAction(animeId, "userId" as never, "9")).toEqual(invalid);
+    expect(await setCategoryScoreAction(animeId, "story", "11")).toEqual(invalid);
   });
 
   it("reject an unknown status", async () => {

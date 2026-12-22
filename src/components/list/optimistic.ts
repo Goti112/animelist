@@ -1,15 +1,35 @@
-import type { ListStatus } from "@/db/schema";
+import type { ListEntry, ListStatus } from "@/db/schema";
+import type { ScoreCategory } from "@/lib/scores";
 
 export interface EntryState {
   status: ListStatus;
   progress: number;
   scoreX10: number | null;
+  categories: Record<ScoreCategory, number | null>;
 }
 
 export type EntryChange =
   | { type: "increment" }
+  | { type: "progress"; progress: number }
   | { type: "status"; status: ListStatus }
-  | { type: "score"; score: string };
+  | { type: "score"; score: string }
+  | { type: "category"; category: ScoreCategory; score: string };
+
+export function toEntryState(entry: ListEntry): EntryState {
+  return {
+    status: entry.status,
+    progress: entry.progress,
+    scoreX10: entry.scoreX10,
+    categories: {
+      story: entry.storyX10,
+      animation: entry.animationX10,
+      music: entry.musicX10,
+      characters: entry.charactersX10,
+    },
+  };
+}
+
+const parseX10 = (score: string) => (score === "" ? null : Math.round(Number(score) * 10));
 
 /** The client's guess at what the server will save, shown until it answers. */
 export function applyChange(
@@ -18,14 +38,15 @@ export function applyChange(
   episodes: number | null,
 ): EntryState {
   switch (change.type) {
-    case "increment": {
-      const progress = episodes === null ? state.progress + 1 : Math.min(state.progress + 1, episodes);
-      const status =
-        episodes !== null && progress >= episodes
-          ? "completed"
-          : state.status === "planning"
-            ? "watching"
-            : state.status;
+    case "increment":
+    case "progress": {
+      const next = change.type === "increment" ? state.progress + 1 : change.progress;
+      const progress = episodes === null ? next : Math.min(next, episodes);
+      const completes = episodes !== null && progress >= episodes;
+      const starts = state.status === "planning" && progress > 0;
+      const reopens =
+        change.type === "progress" && state.status === "completed" && episodes !== null;
+      const status = completes ? "completed" : starts || reopens ? "watching" : state.status;
       return { ...state, progress, status };
     }
     case "status": {
@@ -33,6 +54,11 @@ export function applyChange(
       return { ...state, status: change.status, progress: completes ? episodes : state.progress };
     }
     case "score":
-      return { ...state, scoreX10: change.score === "" ? null : Math.round(Number(change.score) * 10) };
+      return { ...state, scoreX10: parseX10(change.score) };
+    case "category":
+      return {
+        ...state,
+        categories: { ...state.categories, [change.category]: parseX10(change.score) },
+      };
   }
 }

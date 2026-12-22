@@ -5,6 +5,7 @@ const entry = (state: Partial<EntryState> = {}): EntryState => ({
   status: "watching",
   progress: 5,
   scoreX10: null,
+  categories: { story: null, animation: null, music: null, characters: null },
   ...state,
 });
 
@@ -41,5 +42,17 @@ describe("applyChange mirrors the server rules", () => {
     expect(applyChange(entry({ scoreX10: 95 }), { type: "score", score: "" }, 12).scoreX10).toBe(
       null,
     );
+  });
+
+  it("sets the episode, reopening a completed show", () => {
+    const done = entry({ progress: 12, status: "completed" });
+    expect(applyChange(done, { type: "progress", progress: 11 }, 12)).toEqual(entry({ progress: 11 }));
+    expect(applyChange(entry(), { type: "progress", progress: 99 }, 12)).toEqual(done);
+    expect(applyChange(done, { type: "progress", progress: 11 }, null).status).toBe("completed");
+  });
+
+  it("sets one category and leaves the rest", () => {
+    const rated = applyChange(entry(), { type: "category", category: "music", score: "7.5" }, 12);
+    expect(rated).toEqual(entry({ categories: { ...entry().categories, music: 75 } }));
   });
 });
