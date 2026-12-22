@@ -155,7 +155,7 @@ async function Landing() {
         <section aria-label="This season" className="flex flex-col gap-5">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="section-title">
-              Most followed in {seasonLabel(current.season, current.year)}
+              Most popular in {seasonLabel(current.season, current.year)}
             </h2>
             <Link href="/season" className="text-link">
               What airs this week

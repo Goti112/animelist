@@ -17,3 +17,11 @@ export async function signUp(page: Page) {
   await expect(page).toHaveURL(/\/list/);
   return email;
 }
+
+/** Opens the menu with the account's links and "Sign out". */
+export async function openAccountMenu(page: Page) {
+  const button = page.getByRole("banner").getByRole("button", { expanded: false });
+  await button.click();
+}
+
+export const usernameOf = (email: string) => email.replace("list", "l").split("@")[0];

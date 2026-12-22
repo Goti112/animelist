@@ -3,8 +3,8 @@ import { signUp } from "./sign-up";
 
 async function openFromSearch(page: Page, query: string, title: RegExp) {
   await page.goto("/search");
-  await page.getByRole("searchbox").fill(query);
-  await page.getByRole("searchbox").press("Enter");
+  await page.getByRole("main").getByRole("searchbox").fill(query);
+  await page.getByRole("main").getByRole("searchbox").press("Enter");
   await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
@@ -80,4 +80,33 @@ test("visitors can look but not add", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add to list" })).toHaveCount(0);
   await page.goto("/anime/999999999");
   await expect(page.getByText("This page could not be found")).toBeVisible();
+});
+
+test("jump to an episode, go back, and rate each part", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "frieren", /Frieren/);
+  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.getByRole("button", { name: "0 / 28" }).click();
+  await saved(page, async () => {
+    await page.getByLabel("Episodes watched").fill("28");
+    await page.keyboard.press("Enter");
+  });
+  await expect(page.getByLabel("Status")).toHaveValue("completed");
+  await page.getByRole("button", { name: "28 / 28" }).click();
+  await saved(page, async () => {
+    await page.getByLabel("Episodes watched").fill("12");
+    await page.keyboard.press("Enter");
+  });
+  await expect(page.getByLabel("Status")).toHaveValue("watching");
+
+  await page.getByRole("button", { name: "More scores" }).click();
+  await saved(page, () => page.getByLabel("Music").selectOption("10"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "12 / 28" })).toBeVisible();
+  await page.getByRole("button", { name: /More scores\s*1\/4/ }).click();
+  await expect(page.getByLabel("Music")).toHaveValue("10");
+
+  await page.getByRole("button", { name: "Remove from my list" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add to list" })).toBeVisible();
 });

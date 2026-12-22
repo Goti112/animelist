@@ -60,7 +60,17 @@ export function EntryControls({
             )
           }
         />
-        <span className="ml-auto flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={detailed}
+          aria-controls={categoriesId}
+          onClick={() => setDetailed(!detailed)}
+          className="btn btn-sm font-medium max-sm:ml-auto sm:order-last"
+        >
+          More scores
+          {rated > 0 && <span className="tabular-nums text-muted">{rated}/4</span>}
+        </button>
+        <span className="flex items-center gap-2 max-sm:w-full sm:ml-auto">
           <select
             aria-label="Status"
             value={shown.status}
@@ -82,15 +92,6 @@ export function EntryControls({
               save(() => setScoreAction(animeId, score), () => apply({ type: "score", score }))
             }
           />
-          <button
-            type="button"
-            aria-expanded={detailed}
-            aria-controls={categoriesId}
-            onClick={() => setDetailed(!detailed)}
-            className="btn btn-sm font-medium"
-          >
-            Details{rated > 0 && <span className="tabular-nums text-muted">{rated}/4</span>}
-          </button>
         </span>
       </div>
       {detailed && (

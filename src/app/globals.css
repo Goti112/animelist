@@ -166,6 +166,13 @@
     color: var(--muted);
     opacity: 1;
   }
+
+  &::file-selector-button {
+    margin-right: 0.75rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 @utility field-sm {
