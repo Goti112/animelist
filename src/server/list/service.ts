@@ -1,7 +1,9 @@
-import { and, avg, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, avg, count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import { type Anime, anime, type ListEntry, listEntries, type ListStatus } from "@/db/schema";
+import { LIST_STATUSES } from "@/lib/list-status";
+import { withoutNulls } from "@/server/text";
 import { parseScore } from "./score";
 
 // Every mutation is scoped by (userId, animeId); none takes an entry id. Those that need an
@@ -15,6 +17,10 @@ export class AnimeNotFoundError extends Error {
 
 export class InvalidProgressError extends Error {
   override name = "InvalidProgressError";
+}
+
+export class InvalidDateError extends Error {
+  override name = "InvalidDateError";
 }
 
 export type ListEntryWithAnime = ListEntry & { anime: Anime };
@@ -34,6 +40,10 @@ async function getEpisodes(db: Db, animeId: number): Promise<number | null> {
   if (!row) throw new AnimeNotFoundError(`No anime with id ${animeId}`);
   return row.episodes;
 }
+
+/** The entry's `statusChangedAt` once its status is `next`. */
+const statusChange = (next: SQL) =>
+  sql`CASE WHEN ${next} <> ${listEntries.status} THEN now() ELSE ${listEntries.statusChangedAt} END`;
 
 type EntryChanges = PgUpdateSetSource<typeof listEntries>;
 
@@ -61,13 +71,26 @@ function progressChanges(next: SQL, episodes: number | null) {
   const starts = sql`${status} = 'planning' AND ${next} > 0`;
   const started = sql`CASE WHEN ${starts} THEN COALESCE(${startedAt}, ${today()}::date) ELSE ${startedAt} END`;
   const watching = sql`CASE WHEN ${starts} THEN 'watching' ELSE ${status} END`;
-  if (episodes === null) return { progress: next, status: watching, startedAt: started };
+  if (episodes === null) {
+    return {
+      progress: next,
+      progressBeforeCompleted: null,
+      previousFinishedAt: null,
+      status: watching,
+      statusChangedAt: statusChange(watching),
+      startedAt: started,
+    };
+  }
 
   const capped = sql`LEAST(${next}, ${episodes}::int)`;
   const completes = sql`${next} >= ${episodes}::int`;
+  const nextStatus = sql`CASE WHEN ${completes} THEN 'completed' WHEN ${starts} THEN 'watching' ELSE ${status} END`;
   return {
     progress: capped,
-    status: sql`CASE WHEN ${completes} THEN 'completed' WHEN ${starts} THEN 'watching' ELSE ${status} END`,
+    progressBeforeCompleted: null,
+    previousFinishedAt: null,
+    status: nextStatus,
+    statusChangedAt: statusChange(nextStatus),
     startedAt: started,
     finishedAt: sql`CASE WHEN ${completes} THEN COALESCE(${finishedAt}, ${today()}::date) ELSE ${finishedAt} END`,
   };
@@ -88,6 +111,7 @@ export async function addToList(
       animeId,
       status,
       progress: status === "completed" ? (episodes ?? 0) : 0,
+      statusChangedAt: sql`now()`,
       startedAt: status === "watching" ? today() : null,
       finishedAt: status === "completed" ? today() : null,
     })
@@ -103,14 +127,34 @@ export async function setStatus(
   animeId: number,
   status: ListStatus,
 ): Promise<ListEntry | null> {
-  const changes: EntryChanges = { status };
+  const changes: EntryChanges = {
+    status,
+    statusChangedAt: statusChange(sql`${status}::list_status`),
+  };
+  const { progress, progressBeforeCompleted: before } = listEntries;
   if (status === "completed") {
     const episodes = await getEpisodes(db, animeId);
-    if (episodes !== null) changes.progress = episodes;
-    changes.finishedAt = sql`COALESCE(${listEntries.finishedAt}, ${today()}::date)`;
+    if (episodes !== null) {
+      changes.progress = episodes;
+      changes.progressBeforeCompleted = sql`CASE WHEN ${listEntries.status} = 'completed' THEN ${before} ELSE ${progress} END`;
+    }
+    const { finishedAt, previousFinishedAt: previous, startedAt } = listEntries;
+    const restored = sql`CASE WHEN ${previous} >= COALESCE(${startedAt}, '-infinity'::date) THEN ${previous} END`;
+    changes.finishedAt = sql`COALESCE(${finishedAt}, ${restored}, ${today()}::date)`;
+    changes.previousFinishedAt = null;
+  }
+  // Finished on an earlier day, so leaving "completed" may be a slip.
+  const leavesOldFinish = sql`(${listEntries.status} = 'completed' AND ${listEntries.finishedAt} < ${today()}::date)`;
+  if (status !== "completed") {
+    const undoes = sql`(${listEntries.status} = 'completed' AND ${before} IS NOT NULL)`;
+    changes.progress = sql`CASE WHEN ${undoes} THEN ${before} ELSE ${progress} END`;
+    changes.progressBeforeCompleted = null;
+    changes.finishedAt = sql`CASE WHEN NOT ${undoes} THEN ${listEntries.finishedAt} END`;
+    changes.previousFinishedAt = sql`CASE WHEN ${leavesOldFinish} THEN ${listEntries.finishedAt} ELSE ${listEntries.previousFinishedAt} END`;
   }
   if (status === "watching") {
-    changes.startedAt = sql`COALESCE(${listEntries.startedAt}, ${today()}::date)`;
+    // A show finished long ago was not started today, even if nobody noted when.
+    changes.startedAt = sql`CASE WHEN ${leavesOldFinish} OR ${listEntries.previousFinishedAt} IS NOT NULL THEN ${listEntries.startedAt} ELSE COALESCE(${listEntries.startedAt}, ${today()}::date) END`;
   }
   // Otherwise finishing it later would keep the old date.
   if (status === "watching" || status === "planning") changes.finishedAt = null;
@@ -132,6 +176,7 @@ export async function incrementProgress(
       animeId,
       status: completes ? "completed" : "watching",
       progress: 1,
+      statusChangedAt: sql`now()`,
       startedAt: today(),
       finishedAt: completes ? today() : null,
     })
@@ -156,7 +201,18 @@ export async function setProgress(
     throw new InvalidProgressError("Progress must be a whole number of episodes");
   }
   const episodes = await getEpisodes(db, animeId);
-  return updateEntry(db, userId, animeId, progressChanges(sql`${n}::int`, episodes));
+  const changes = progressChanges(sql`${n}::int`, episodes);
+  if (episodes === null || n >= episodes) return updateEntry(db, userId, animeId, changes);
+
+  // Taking back the last episode reopens a completed show.
+  const wasCompleted = sql`${listEntries.status} = 'completed'`;
+  const status = sql`CASE WHEN ${wasCompleted} THEN 'watching' ELSE ${changes.status} END`;
+  return updateEntry(db, userId, animeId, {
+    ...changes,
+    status,
+    statusChangedAt: statusChange(status),
+    finishedAt: sql`CASE WHEN ${wasCompleted} THEN NULL ELSE ${listEntries.finishedAt} END`,
+  });
 }
 
 export async function setScore(
@@ -191,6 +247,39 @@ export async function setCategoryScores(
   });
 }
 
+function parseDate(input: unknown): string | null {
+  if (input === null) return null;
+  const valid =
+    typeof input === "string" &&
+    /^(19|20|21)\d\d-\d\d-\d\d$/.test(input) &&
+    // February 30th becomes a day in March.
+    new Date(`${input}T00:00:00Z`).getTime() > -Infinity &&
+    new Date(`${input}T00:00:00Z`).toISOString().startsWith(input);
+  if (!valid) throw new InvalidDateError("Dates are written as YYYY-MM-DD");
+  return input;
+}
+
+/** A date left out (or undefined) stays as it is; null clears it. */
+export async function setDates(
+  db: Db,
+  userId: string,
+  animeId: number,
+  input: { startedAt?: unknown; finishedAt?: unknown },
+): Promise<ListEntry | null> {
+  const [entry] = await db.select().from(listEntries).where(ownEntry(userId, animeId));
+  if (!entry) return null;
+  const startedAt = input.startedAt === undefined ? entry.startedAt : parseDate(input.startedAt);
+  const finishedAt =
+    input.finishedAt === undefined ? entry.finishedAt : parseDate(input.finishedAt);
+  if (startedAt && finishedAt && startedAt > finishedAt) {
+    throw new InvalidDateError("A show cannot be finished before it is started");
+  }
+  return updateEntry(db, userId, animeId, {
+    ...(input.startedAt !== undefined && { startedAt }),
+    ...(input.finishedAt !== undefined && { finishedAt, previousFinishedAt: null }),
+  });
+}
+
 /** Whether there was an entry to remove. */
 export async function removeFromList(db: Db, userId: string, animeId: number): Promise<boolean> {
   const removed = await db
@@ -212,6 +301,94 @@ export async function getUserList(
     .where(and(eq(listEntries.userId, userId), status && eq(listEntries.status, status)))
     .orderBy(desc(listEntries.updatedAt), desc(listEntries.id));
   return rows.map((row) => ({ ...row.entry, anime: row.anime }));
+}
+
+export const LIST_SORTS = ["updated", "title", "score"] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
+
+const LIST_PAGE_SIZE = 50;
+
+const SORT_COLUMNS: Record<ListSort, SQL[]> = {
+  updated: [],
+  title: [sql`lower(coalesce(${anime.titleEnglish}, ${anime.titleRomaji}))`],
+  score: [sql`${listEntries.scoreX10} desc nulls last`],
+};
+
+export interface ListPage {
+  status: ListStatus;
+  entries: ListEntryWithAnime[];
+  /** How many entries match, on every page. */
+  total: number;
+  page: number;
+  pageCount: number;
+  /** Of the whole list, whatever the filters. */
+  counts: Record<ListStatus, number>;
+}
+
+/** `page` counts from 1; anything out of range gives the closest one. */
+export function clampPage(page: number, pageCount: number): number {
+  return Number.isInteger(page) ? Math.min(Math.max(page, 1), pageCount) : 1;
+}
+
+/** Without a `status`, what they watch, else what they plan to, else whatever there is. */
+export async function getListPage(
+  db: Db,
+  userId: string,
+  {
+    status: wanted,
+    sort = "updated",
+    query = "",
+    page = 1,
+  }: { status: ListStatus | null; sort?: ListSort; query?: string; page?: number },
+): Promise<ListPage> {
+  const countRows = await db
+    .select({ status: listEntries.status, n: count() })
+    .from(listEntries)
+    .where(eq(listEntries.userId, userId))
+    .groupBy(listEntries.status);
+  const counts = Object.fromEntries(LIST_STATUSES.map((s) => [s, 0])) as Record<ListStatus, number>;
+  for (const row of countRows) counts[row.status] = row.n;
+  const usual: ListStatus[] = ["watching", "planning", ...LIST_STATUSES];
+  const status = wanted ?? usual.find((s) => counts[s] > 0) ?? "watching";
+
+  const filter = withoutNulls(query).trim();
+  const pattern = `%${filter.replace(/[\\%_]/g, "\\$&")}%`;
+  const matching = and(
+    eq(listEntries.userId, userId),
+    eq(listEntries.status, status),
+    filter
+      ? or(
+          ilike(anime.titleRomaji, pattern),
+          ilike(anime.titleEnglish, pattern),
+          ilike(anime.titleNative, pattern),
+        )
+      : undefined,
+  );
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(matching);
+
+  const pageCount = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+  const current = clampPage(page, pageCount);
+  const rows = await db
+    .select({ entry: listEntries, anime })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(matching)
+    .orderBy(...SORT_COLUMNS[sort], desc(listEntries.updatedAt), asc(listEntries.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((current - 1) * LIST_PAGE_SIZE);
+
+  return {
+    status,
+    entries: rows.map((row) => ({ ...row.entry, anime: row.anime })),
+    total,
+    page: current,
+    pageCount,
+    counts,
+  };
 }
 
 /** The user's entries among `animeIds`, keyed by anime id. */
@@ -240,4 +417,16 @@ export async function getAnimeUserStats(
     members: row.members,
     averageX10: row.average === null ? null : Math.round(Number(row.average)),
   };
+}
+
+/** The AniList id of a planned show at random, those already out first; null without any. */
+export async function pickPlanned(db: Db, userId: string): Promise<number | null> {
+  const [show] = await db
+    .select({ anilistId: anime.anilistId })
+    .from(listEntries)
+    .innerJoin(anime, eq(anime.id, listEntries.animeId))
+    .where(and(eq(listEntries.userId, userId), eq(listEntries.status, "planning")))
+    .orderBy(sql`${anime.status} is not distinct from 'NOT_YET_RELEASED'`, sql`random()`)
+    .limit(1);
+  return show?.anilistId ?? null;
 }

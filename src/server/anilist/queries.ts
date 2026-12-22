@@ -14,6 +14,7 @@ const MEDIA_FIELDS = /* GraphQL */ `
     description(asHtml: false)
     averageScore
     isAdult
+    popularity
     genres
     studios { nodes { id name isAnimationStudio } }
     nextAiringEpisode { airingAt episode }
@@ -44,6 +45,16 @@ export const GET_SEASON = /* GraphQL */ `
       media(season: $season, seasonYear: $year, type: ANIME, isAdult: false, sort: ID) {
         ...MediaFields
       }
+    }
+  }
+  ${MEDIA_FIELDS}
+`;
+
+export const GET_RELEASING = /* GraphQL */ `
+  query ($page: Int) {
+    Page(page: $page, perPage: 50) {
+      pageInfo { hasNextPage }
+      media(status: RELEASING, type: ANIME, isAdult: false, sort: ID) { ...MediaFields }
     }
   }
   ${MEDIA_FIELDS}

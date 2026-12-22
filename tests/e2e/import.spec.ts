@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signUp } from "./sign-up";
+import { openAccountMenu, signUp } from "./sign-up";
 
 const summary = (page: Page) => page.getByRole("status");
 // An import takes a few seconds: the page polls every two.
@@ -64,12 +64,14 @@ test("a user that does not exist", async ({ page }) => {
 
 test("the header links work right after signing in", async ({ page }) => {
   const email = await signUp(page);
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Sign out" }).click();
-  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/list/);
+  await openAccountMenu(page);
   await page.getByRole("link", { name: "Import", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import your list" })).toBeVisible();
 });

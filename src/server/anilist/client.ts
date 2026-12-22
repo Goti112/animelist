@@ -2,6 +2,7 @@ import { createFixtureAniListClient } from "./fixture-client";
 import {
   CATALOG_YEAR_PAGE,
   GET_MEDIA,
+  GET_RELEASING,
   GET_SEASON,
   MEDIA_BY_MAL_IDS,
   SEARCH,
@@ -29,6 +30,8 @@ export interface AniListMedia {
   description: string | null;
   averageScore: number | null;
   isAdult: boolean | null;
+  /** How many AniList users have it on their list. */
+  popularity: number | null;
   genres: string[];
   studios: { nodes: { id: number; name: string; isAnimationStudio: boolean }[] };
   nextAiringEpisode: { airingAt: number; episode: number } | null;
@@ -60,6 +63,8 @@ export interface AniListClient {
   getMedia(anilistId: number): Promise<AniListMedia | null>;
   search(query: string, perPage?: number): Promise<AniListMedia[]>;
   getSeason(season: Season, year: number, page: number): Promise<SeasonPage>;
+  /** Whatever is airing now, no matter when it started; 50 per page. */
+  getReleasing(page: number): Promise<SeasonPage>;
   /**
    * Includes custom lists, which mostly repeat shows of the status lists but can also have
    * shows of their own. Null when the user does not exist or the list is private (AniList answers 404 to both).
@@ -132,6 +137,19 @@ export function createHttpAniListClient({
     }
   }
 
+  async function requestPage(
+    query: string,
+    variables: Record<string, unknown>,
+  ): Promise<SeasonPage> {
+    const data = await request<{
+      Page: { pageInfo: { hasNextPage: boolean }; media: AniListMedia[] };
+    }>(query, variables);
+    return {
+      media: data?.Page.media ?? [],
+      hasNextPage: data?.Page.pageInfo.hasNextPage ?? false,
+    };
+  }
+
   return {
     async getMedia(anilistId) {
       const data = await request<{ Media: AniListMedia | null }>(GET_MEDIA, { id: anilistId });
@@ -144,15 +162,8 @@ export function createHttpAniListClient({
       });
       return data?.Page.media ?? [];
     },
-    async getSeason(season, year, page) {
-      const data = await request<{
-        Page: { pageInfo: { hasNextPage: boolean }; media: AniListMedia[] };
-      }>(GET_SEASON, { season, year, page });
-      return {
-        media: data?.Page.media ?? [],
-        hasNextPage: data?.Page.pageInfo.hasNextPage ?? false,
-      };
-    },
+    getSeason: (season, year, page) => requestPage(GET_SEASON, { season, year, page }),
+    getReleasing: (page) => requestPage(GET_RELEASING, { page }),
     async getUserListChunk(username, chunk) {
       const data = await request<{
         MediaListCollection: {
@@ -173,19 +184,12 @@ export function createHttpAniListClient({
       });
       return data?.Page.media ?? [];
     },
-    async getCatalogPage(year, page) {
-      const data = await request<{
-        Page: { pageInfo: { hasNextPage: boolean }; media: AniListMedia[] };
-      }>(CATALOG_YEAR_PAGE, {
+    getCatalogPage: (year, page) =>
+      requestPage(CATALOG_YEAR_PAGE, {
         startDateGreater: (year - 1) * 10000 + 1231,
         startDateLesser: (year + 1) * 10000,
         page,
-      });
-      return {
-        media: data?.Page.media ?? [],
-        hasNextPage: data?.Page.pageInfo.hasNextPage ?? false,
-      };
-    },
+      }),
   };
 }
 

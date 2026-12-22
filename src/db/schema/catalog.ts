@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 export const anime = pgTable("anime", {
   id: serial("id").primaryKey(),
@@ -18,10 +18,25 @@ export const anime = pgTable("anime", {
   description: text("description"),
   averageScore: integer("average_score"),
   isAdult: boolean("is_adult").notNull().default(false),
+  /** How many AniList users have it on their list. */
+  popularity: integer("popularity"),
   nextAiringAt: timestamp("next_airing_at", { withTimezone: true }),
   nextAiringEpisode: integer("next_airing_episode"),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull(),
-});
+}, (t) => [
+  index("anime_season_idx").on(t.seasonYear, t.season),
+  index("anime_next_airing_idx").on(t.nextAiringAt),
+  // Finds a piece of a title anywhere in it. Needs the pg_trgm extension.
+  // Without fastupdate Postgres keeps using it after a sync has changed thousands of titles.
+  index("anime_titles_idx")
+    .using(
+      "gin",
+      t.titleRomaji.op("gin_trgm_ops"),
+      t.titleEnglish.op("gin_trgm_ops"),
+      t.titleNative.op("gin_trgm_ops"),
+    )
+    .with({ fastupdate: false }),
+]);
 
 export const genres = pgTable("genres", {
   id: serial("id").primaryKey(),
@@ -38,7 +53,10 @@ export const animeGenres = pgTable(
       .notNull()
       .references(() => genres.id, { onDelete: "cascade" }),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.genreId] })],
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.genreId] }),
+    index("anime_genres_genre_idx").on(t.genreId),
+  ],
 );
 
 export const studios = pgTable("studios", {

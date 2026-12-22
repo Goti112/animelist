@@ -1,7 +1,7 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { FatalError, getWorkflowMetadata } from "workflow";
 import { getDb } from "@/db/client";
-import { anime } from "@/db/schema";
+import { anime, user } from "@/db/schema";
 import type { AniListMedia } from "@/server/anilist/client";
 import { mapMedia } from "@/server/anilist/map";
 import { upsertAnime } from "@/server/catalog/service";
@@ -12,12 +12,13 @@ import {
   getImportPayload,
   type ImportErrorCode,
   type ImportInput,
+  lockProgress,
   markRunning,
   recordProgress,
   setTotal,
   type SkippedEntry,
 } from "@/server/import/jobs";
-import { mergeImportedEntry } from "@/server/import/merge";
+import { mergeImportedEntries, type MergeItem } from "@/server/import/merge";
 import {
   dedupeEntries,
   fromAniList,
@@ -56,6 +57,7 @@ export async function importWorkflow(jobId: string): Promise<void> {
 }
 
 async function importFromAniList(jobId: string, { userId, externalUsername }: ImportInput) {
+  const merge = merger(jobId, userId);
   const seen = new Set<string>();
   for (let chunk = 1; chunk <= MAX_CHUNKS; chunk++) {
     await waitForAniListSlot();
@@ -66,7 +68,7 @@ async function importFromAniList(jobId: string, { userId, externalUsername }: Im
     });
     // AniList does not say how long the list is until its last chunk.
     if (!hasNextChunk) await storeTotal(jobId, seen.size);
-    await mergeAll(jobId, userId, fresh);
+    await merge(fresh);
     if (!hasNextChunk) return;
   }
   throw new Error("The AniList list does not end");
@@ -76,30 +78,31 @@ async function importByMalIds(jobId: string, { source, userId, externalUsername 
   const { entries, skipped } =
     source === "mal" ? await fetchMalList(externalUsername ?? "") : await readPayload(jobId);
   await storeTotal(jobId, entries.length + skipped.length);
-  await mergeAll(
-    jobId,
-    userId,
-    skipped.map((s) => ({ skipped: s })),
-  );
+  const merge = merger(jobId, userId);
+  await merge(skipped.map((s) => ({ skipped: s })));
 
   const missing: ImportedEntry[] = [];
   for (const slice of slices(entries, LOOKUP_BATCH)) {
     const known = await resolveMalIds(malIdsOf(slice));
     missing.push(...slice.filter((entry) => !known[entry.malId!]));
-    await mergeAll(jobId, userId, withAnime(
-      slice.filter((entry) => known[entry.malId!]),
-      known,
-    ));
+    await merge(withAnime(slice.filter((entry) => known[entry.malId!]), known));
   }
   for (const slice of slices(missing, ANILIST_BATCH)) {
     await waitForAniListSlot();
     const found = await fetchAndStoreByMalIds(malIdsOf(slice));
-    await mergeAll(jobId, userId, withAnime(slice, found));
+    await merge(withAnime(slice, found));
   }
 }
 
-async function mergeAll(jobId: string, userId: string, items: ImportItem[]) {
-  for (const batch of slices(items, MERGE_BATCH)) await mergeBatch(jobId, userId, batch);
+/** Merges in batches, each told how many entries went before it. */
+function merger(jobId: string, userId: string) {
+  let done = 0;
+  return async (items: ImportItem[]) => {
+    for (const batch of slices(items, MERGE_BATCH)) {
+      await mergeBatch(jobId, userId, batch, done);
+      done += batch.length;
+    }
+  };
 }
 
 function slices<T>(items: T[], size: number): T[][] {
@@ -128,11 +131,12 @@ const skip = (entry: ImportedEntry, reason: SkippedEntry["reason"]): SkippedEntr
 /**
  * Whether an error is about the data itself, so that trying again is no use and only that
  * entry should be skipped: a malformed entry, or a value Postgres rejects (SQLSTATE classes
- * 22 and 23). Anything else, such as a lost connection, must fail the step to be retried.
+ * 22 and 23, and 21 for the same show twice in one batch). Anything else, such as a lost
+ * connection, must fail the step to be retried.
  */
 function isBadData(error: unknown): boolean {
   for (let e = error; e instanceof Error; e = e.cause) {
-    if (e instanceof TypeError || /^2[23]/.test((e as { code?: string }).code ?? "")) return true;
+    if (e instanceof TypeError || /^2[123]/.test((e as { code?: string }).code ?? "")) return true;
   }
   return false;
 }
@@ -267,31 +271,57 @@ export async function fetchAndStoreByMalIds(
 }
 fetchAndStoreByMalIds.maxRetries = OUTAGE_RETRIES;
 
+/**
+ * All or nothing, together with the job's progress: running it again after a failure, or
+ * after a success nobody heard of, neither repeats nor loses anything.
+ */
 export async function mergeBatch(
   jobId: string,
   userId: string,
   items: ImportItem[],
+  /** Entries in the batches before this one. */
+  done: number,
 ): Promise<void> {
   "use step";
-  const counts = { added: 0, updated: 0, unchanged: 0 };
-  const skipped: SkippedEntry[] = [];
-  for (const item of items) {
-    if ("skipped" in item) {
-      skipped.push(item.skipped);
-      continue;
+  await getDb().transaction(async (tx) => {
+    // Saving favourites and deleting the account lock the user first too: in another order,
+    // each could end up waiting for the other.
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
+    const processed = await lockProgress(tx, jobId);
+    if (processed === null) throw new FatalError(`Import ${jobId} is no longer active`);
+    if (processed > done) return;
+
+    const counts = { added: 0, updated: 0, unchanged: 0 };
+    const skipped: SkippedEntry[] = [];
+    const wanted: MergeItem[] = [];
+    for (const item of items) {
+      if ("skipped" in item) skipped.push(item.skipped);
+      else if (item.anime) wanted.push({ anime: item.anime, entry: item.entry });
+      else skipped.push(skip(item.entry, "not_on_anilist"));
     }
-    const { anime, entry } = item;
-    if (!anime) {
-      skipped.push(skip(entry, "not_on_anilist"));
-      continue;
-    }
+    // Nested, so that what the database rejects does not undo the rest.
+    const merge = async (some: MergeItem[]) => {
+      const merged = await tx.transaction((part) => mergeImportedEntries(part, userId, some));
+      counts.added += merged.added;
+      counts.updated += merged.updated;
+      counts.unchanged += merged.unchanged;
+    };
     try {
-      counts[await mergeImportedEntry(getDb(), userId, anime, entry)]++;
+      await merge(wanted);
     } catch (error) {
       if (!isBadData(error)) throw error;
-      console.error(`Import ${jobId} could not merge anime ${anime.id}`, error);
-      skipped.push(skip(entry, "failed"));
+      // One of them is to blame: one by one, only that one is left out.
+      console.warn(`Import ${jobId} goes one by one for a batch`, error);
+      for (const item of wanted) {
+        try {
+          await merge([item]);
+        } catch (error) {
+          if (!isBadData(error)) throw error;
+          console.error(`Import ${jobId} could not merge anime ${item.anime.id}`, error);
+          skipped.push(skip(item.entry, "failed"));
+        }
+      }
     }
-  }
-  await recordProgress(getDb(), jobId, { processed: items.length, ...counts, skipped });
+    await recordProgress(tx, jobId, { processed: items.length, ...counts, skipped });
+  });
 }

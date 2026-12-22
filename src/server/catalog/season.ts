@@ -1,5 +1,5 @@
 import type { Db } from "@/db/client";
-import type { AniListClient, Season } from "@/server/anilist/client";
+import type { AniListClient, Season, SeasonPage } from "@/server/anilist/client";
 import { mapMedia } from "@/server/anilist/map";
 import { upsertAnime } from "./service";
 
@@ -15,14 +15,31 @@ export function currentSeason(date: Date): { season: Season; year: number } {
   };
 }
 
+type SyncedPage = { upserted: number; hasNextPage: boolean };
+
+async function store(db: Db, { media, hasNextPage }: SeasonPage): Promise<SyncedPage> {
+  for (const item of media) await upsertAnime(db, mapMedia(item));
+  return { upserted: media.length, hasNextPage };
+}
+
 export async function syncSeasonPage(
   db: Db,
   client: AniListClient,
   season: Season,
   year: number,
   page: number,
-): Promise<{ upserted: number; hasNextPage: boolean }> {
-  const { media, hasNextPage } = await client.getSeason(season, year, page);
-  for (const item of media) await upsertAnime(db, mapMedia(item));
-  return { upserted: media.length, hasNextPage };
+): Promise<SyncedPage> {
+  return store(db, await client.getSeason(season, year, page));
+}
+
+/**
+ * Refreshes the next episode of shows from other seasons too: those that never stop, and last
+ * season's finales, which air when the calendar already says it is over.
+ */
+export async function syncReleasingPage(
+  db: Db,
+  client: AniListClient,
+  page: number,
+): Promise<SyncedPage> {
+  return store(db, await client.getReleasing(page));
 }

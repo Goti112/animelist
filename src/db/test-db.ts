@@ -1,5 +1,6 @@
 import { openAsBlob } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { Db } from "./client";
@@ -12,7 +13,7 @@ let shared: Promise<Db> | undefined;
 async function loadSnapshot(): Promise<Db> {
   const path = process.env.TEST_DB_SNAPSHOT;
   if (!path) throw new Error("TEST_DB_SNAPSHOT is not set: run the tests with vitest.config.ts");
-  const client = new PGlite({ loadDataDir: await openAsBlob(path) });
+  const client = new PGlite({ loadDataDir: await openAsBlob(path), extensions: { pg_trgm } });
   return drizzle(client, { schema }) as unknown as Db;
 }
 
