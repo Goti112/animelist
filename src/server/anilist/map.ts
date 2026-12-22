@@ -35,6 +35,7 @@ export function mapMedia(m: AniListMedia): MappedAnime {
       description: m.description === null ? null : plainText(m.description),
       averageScore: m.averageScore,
       isAdult: m.isAdult ?? false,
+      popularity: m.popularity,
       nextAiringAt: m.nextAiringEpisode && new Date(m.nextAiringEpisode.airingAt * 1000),
       nextAiringEpisode: m.nextAiringEpisode?.episode ?? null,
       syncedAt: new Date(),

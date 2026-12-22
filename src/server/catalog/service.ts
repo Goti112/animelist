@@ -92,6 +92,13 @@ export async function getAnime(
   return media ? upsertAnime(db, mapMedia(media)) : (local ?? null);
 }
 
+/** Falls back to the score for shows not synced since popularity is stored. */
+export const bestKnownFirst = [
+  sql`${anime.popularity} desc nulls last`,
+  sql`${anime.averageScore} desc nulls last`,
+  asc(anime.id),
+];
+
 function searchLocal(db: Db, query: string): Promise<Anime[]> {
   const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   return db
@@ -107,7 +114,10 @@ function searchLocal(db: Db, query: string): Promise<Anime[]> {
         ),
       ),
     )
-    .orderBy(sql`${anime.averageScore} desc nulls last`, asc(anime.id))
+    .orderBy(
+      sql`${query.toLowerCase()} in (lower(${anime.titleRomaji}), lower(coalesce(${anime.titleEnglish}, '')), lower(coalesce(${anime.titleNative}, ''))) desc`,
+      ...bestKnownFirst,
+    )
     .limit(MAX_LOCAL_HITS);
 }
 

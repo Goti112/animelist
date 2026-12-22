@@ -190,6 +190,16 @@ describe("searchCatalog", () => {
     expect(calls.search).toBe(1);
   });
 
+  it("puts an exact title first, then the best known", async () => {
+    await store(media(1, "Gundam obscure", { popularity: 10, averageScore: 99 }));
+    await store(media(2, "Gundam famous", { popularity: 9000, averageScore: 60 }));
+    await store(media(3, "Gundam unknown", { popularity: null, averageScore: 99 }));
+    await store(media(4, "gundam", { popularity: 1 }));
+    await store(media(5, "Gundam also famous", { popularity: 9000, averageScore: 70 }));
+    const results = await searchCatalog(db, fakeClient([]).client, "Gundam");
+    expect(results.map((a) => a.anilistId)).toEqual([4, 5, 2, 1, 3]);
+  });
+
   it("returns at most 20 local hits", async () => {
     for (let id = 1; id <= 21; id++) await store(media(id, `Gundam ${id}`));
     expect(await searchCatalog(db, fakeClient([]).client, "gundam")).toHaveLength(20);
