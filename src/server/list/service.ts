@@ -35,6 +35,10 @@ async function getEpisodes(db: Db, animeId: number): Promise<number | null> {
   return row.episodes;
 }
 
+/** The entry's `statusChangedAt` once its status is `next`. */
+const statusChange = (next: SQL) =>
+  sql`CASE WHEN ${next} <> ${listEntries.status} THEN now() ELSE ${listEntries.statusChangedAt} END`;
+
 type EntryChanges = PgUpdateSetSource<typeof listEntries>;
 
 async function updateEntry(
@@ -61,13 +65,22 @@ function progressChanges(next: SQL, episodes: number | null) {
   const starts = sql`${status} = 'planning' AND ${next} > 0`;
   const started = sql`CASE WHEN ${starts} THEN COALESCE(${startedAt}, ${today()}::date) ELSE ${startedAt} END`;
   const watching = sql`CASE WHEN ${starts} THEN 'watching' ELSE ${status} END`;
-  if (episodes === null) return { progress: next, status: watching, startedAt: started };
+  if (episodes === null) {
+    return {
+      progress: next,
+      status: watching,
+      statusChangedAt: statusChange(watching),
+      startedAt: started,
+    };
+  }
 
   const capped = sql`LEAST(${next}, ${episodes}::int)`;
   const completes = sql`${next} >= ${episodes}::int`;
+  const nextStatus = sql`CASE WHEN ${completes} THEN 'completed' WHEN ${starts} THEN 'watching' ELSE ${status} END`;
   return {
     progress: capped,
-    status: sql`CASE WHEN ${completes} THEN 'completed' WHEN ${starts} THEN 'watching' ELSE ${status} END`,
+    status: nextStatus,
+    statusChangedAt: statusChange(nextStatus),
     startedAt: started,
     finishedAt: sql`CASE WHEN ${completes} THEN COALESCE(${finishedAt}, ${today()}::date) ELSE ${finishedAt} END`,
   };
@@ -88,6 +101,7 @@ export async function addToList(
       animeId,
       status,
       progress: status === "completed" ? (episodes ?? 0) : 0,
+      statusChangedAt: sql`now()`,
       startedAt: status === "watching" ? today() : null,
       finishedAt: status === "completed" ? today() : null,
     })
@@ -103,7 +117,10 @@ export async function setStatus(
   animeId: number,
   status: ListStatus,
 ): Promise<ListEntry | null> {
-  const changes: EntryChanges = { status };
+  const changes: EntryChanges = {
+    status,
+    statusChangedAt: statusChange(sql`${status}::list_status`),
+  };
   if (status === "completed") {
     const episodes = await getEpisodes(db, animeId);
     if (episodes !== null) changes.progress = episodes;
@@ -132,6 +149,7 @@ export async function incrementProgress(
       animeId,
       status: completes ? "completed" : "watching",
       progress: 1,
+      statusChangedAt: sql`now()`,
       startedAt: today(),
       finishedAt: completes ? today() : null,
     })

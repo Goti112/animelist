@@ -317,3 +317,40 @@ describe("getEntriesFor", () => {
     expect((await getEntriesFor(db, "a", [])).size).toBe(0);
   });
 });
+
+describe("statusChangedAt", () => {
+  const OLD = new Date("2020-01-01T00:00:00Z");
+  const changed = async (animeId: number) => (await entryOf("a", animeId)).statusChangedAt;
+
+  it("is set when a show is added", async () => {
+    for (const add of [addToList, incrementProgress]) {
+      const animeId = await addAnime(db, 12);
+      await add(db, "a", animeId);
+      expect(await changed(animeId)).toBeInstanceOf(Date);
+    }
+  });
+
+  it("moves when the status does, whatever changes it", async () => {
+    const starts = await given(12, { status: "planning", statusChangedAt: OLD });
+    await incrementProgress(db, "a", starts);
+    const completes = await given(12, { progress: 11, statusChangedAt: OLD });
+    await incrementProgress(db, "a", completes);
+    const jumps = await given(12, { statusChangedAt: OLD });
+    await setProgress(db, "a", jumps, 12);
+    const chosen = await given(12, { statusChangedAt: OLD });
+    await setStatus(db, "a", chosen, "dropped");
+    for (const id of [starts, completes, jumps, chosen]) {
+      expect((await changed(id))!.getTime()).toBeGreaterThan(OLD.getTime());
+    }
+  });
+
+  it("stays when the status does", async () => {
+    const animeId = await given(12, { progress: 3, statusChangedAt: OLD });
+    await incrementProgress(db, "a", animeId);
+    await setProgress(db, "a", animeId, 6);
+    await setStatus(db, "a", animeId, "watching");
+    await setScore(db, "a", animeId, 8);
+    await addToList(db, "a", animeId);
+    expect(await changed(animeId)).toEqual(OLD);
+  });
+});
