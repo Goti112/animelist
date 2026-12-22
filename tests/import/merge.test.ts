@@ -131,6 +131,13 @@ describe("mergeImportedEntry, show already on the list", () => {
     expect(filled.row).toMatchObject({ scoreX10: 95, progress: 5, status: "watching" });
   });
 
+  it("leaves out a start after the finish, on a new entry and on one without dates", async () => {
+    const dates = { startedAt: "2021-01-01", finishedAt: "2019-02-01" };
+    const expected = { startedAt: null, finishedAt: "2019-02-01" };
+    expect((await merge(24, null, dates)).row).toMatchObject(expected);
+    expect((await merge(24, { progress: 5 }, dates)).row).toMatchObject(expected);
+  });
+
   it("only fills empty dates", async () => {
     const { row } = await merge(
       24,

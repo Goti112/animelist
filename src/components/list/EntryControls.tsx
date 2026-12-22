@@ -125,12 +125,14 @@ export function EntryControls({
       {dates && (
         <div className="flex flex-wrap gap-3">
           <DateField
+            key={`started ${dates.startedAt}`}
             label="Started"
             value={dates.startedAt}
             max={dates.finishedAt ?? undefined}
             onCommit={(date) => save(() => setDateAction(animeId, "startedAt", date))}
           />
           <DateField
+            key={`finished ${dates.finishedAt}`}
             label="Finished"
             value={dates.finishedAt}
             min={dates.startedAt ?? undefined}

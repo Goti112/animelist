@@ -2,7 +2,10 @@
 
 import { useId, useState } from "react";
 
-/** Saves on leaving the field: a date being typed passes through others on its way. */
+/**
+ * Give it `value` as its key too, so that a new one replaces whatever was typed.
+ * Saves on leaving the field: a date being typed passes through others on its way.
+ */
 export function DateField({
   label,
   value,
@@ -44,8 +47,6 @@ export function DateField({
       <label className="flex flex-col gap-1 text-muted">
         {label}
         <input
-          // A new value from the server replaces whatever was typed.
-          key={value}
           type="date"
           defaultValue={value ?? ""}
           min={min ?? "1960-01-01"}

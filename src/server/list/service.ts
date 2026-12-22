@@ -75,6 +75,7 @@ function progressChanges(next: SQL, episodes: number | null) {
     return {
       progress: next,
       progressBeforeCompleted: null,
+      previousFinishedAt: null,
       status: watching,
       statusChangedAt: statusChange(watching),
       startedAt: started,
@@ -153,7 +154,7 @@ export async function setStatus(
   }
   if (status === "watching") {
     // A show finished long ago was not started today, even if nobody noted when.
-    changes.startedAt = sql`CASE WHEN ${leavesOldFinish} THEN ${listEntries.startedAt} ELSE COALESCE(${listEntries.startedAt}, ${today()}::date) END`;
+    changes.startedAt = sql`CASE WHEN ${leavesOldFinish} OR ${listEntries.previousFinishedAt} IS NOT NULL THEN ${listEntries.startedAt} ELSE COALESCE(${listEntries.startedAt}, ${today()}::date) END`;
   }
   // Otherwise finishing it later would keep the old date.
   if (status === "watching" || status === "planning") changes.finishedAt = null;
