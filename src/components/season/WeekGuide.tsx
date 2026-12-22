@@ -37,6 +37,10 @@ export function WeekGuide({ shows, now }: { shows: GuideShow[]; now: string }) {
           <label className="flex cursor-pointer items-center gap-2 text-ink">
             <input
               type="checkbox"
+              ref={(box) => {
+                // Ticked before the scripts loaded, it would have no effect.
+                if (box) box.checked = onlyMine;
+              }}
               checked={onlyMine}
               onChange={(e) => setOnlyMine(e.target.checked)}
               className="size-4 accent-(--ink)"

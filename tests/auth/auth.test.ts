@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { type Db, setDb } from "@/db/client";
-import { verification } from "@/db/schema";
+import { account, user, verification } from "@/db/schema";
 import { createTestDb } from "@/db/test-db";
 
 vi.mock("better-auth/next-js", () => ({ nextCookies: () => ({ id: "none" }) }));
@@ -54,4 +55,31 @@ it("changing the password, either way, cancels the links already mailed", async 
   await change("second-password");
   expect(await links()).toBe(0);
   // Hashing passwords is slow on purpose.
+}, 30_000);
+
+it("deleting an account asks for its password, unless it has none", async () => {
+  const { auth } = await import("@/server/auth/auth");
+  const signUp = async (email: string) => {
+    const { headers, response } = await auth.api.signUpEmail({
+      body: { email, password: "first-password", name: "x" },
+      returnHeaders: true,
+    });
+    const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const remove = (body: { password?: string }) =>
+      auth.api.deleteUser({ headers: new Headers({ cookie }), body });
+    return { id: response.user.id, remove };
+  };
+  const ids = async () => (await db.select().from(user)).map((row) => row.id);
+
+  const ben = await signUp("ben@test.dev");
+  await expect(ben.remove({})).rejects.toThrow("Invalid password");
+  await expect(ben.remove({ password: "wrong-password" })).rejects.toThrow("Invalid password");
+  expect(await ids()).toContain(ben.id);
+  await ben.remove({ password: "first-password" });
+  expect(await ids()).not.toContain(ben.id);
+
+  const google = await signUp("google@test.dev");
+  await db.update(account).set({ password: null }).where(eq(account.userId, google.id));
+  await google.remove({});
+  expect(await ids()).not.toContain(google.id);
 }, 30_000);

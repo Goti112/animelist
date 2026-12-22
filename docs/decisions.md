@@ -39,6 +39,8 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 - Al importar, una fecha que dejaría el final antes del inicio no se guarda.
 - Si sacas de "Completed" una serie terminada otro día y la devuelves sin tocar los episodios, recupera su fecha de fin.
 - Recuperar la contraseña está construido y oculto hasta que se configuren `RESEND_API_KEY` y `EMAIL_FROM`. El enlace dura una hora, sirve una vez, cierra las demás sesiones y como mucho se mandan tres por hora a cada persona. Elegí Resend porque basta una clave; cambiarlo es tocar solo `src/server/mail.ts`.
+- Borrar la cuenta exige la contraseña también en el servidor, no solo en el formulario. Quien solo usa Google necesita haber entrado hace menos de un día.
+- Lo que alguien elija antes de que la página termine de cargar vuelve a su valor guardado, en vez de quedarse como si se hubiera guardado.
 - Los intentos de entrar, registrarse y pedir contraseña se cuentan en la base de datos, para que el límite valga en todos los servidores.
 - **Pendiente:** antes de invitar a mucha gente con el correo activado, conviene un tope diario de envíos (Resend ya trae el suyo en el plan gratuito).
 - **Pendiente:** no se comprueba que el correo con el que alguien se registra sea suyo.

@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { after } from "next/server";
 import { getDb } from "@/db/client";
@@ -43,6 +43,19 @@ export const auth = betterAuth({
   // In the database: each server has a memory of its own, and forgets.
   rateLimit: { storage: "database" },
   hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // Better Auth does without it for a day after signing in.
+      if (ctx.path !== "/delete-user" || ctx.body?.password) return;
+      const session = await getSessionFromCtx(ctx);
+      if (!session) return;
+      const own = await ctx.context.internalAdapter.findCredentialAccount(session.user.id);
+      if (own?.password) {
+        throw APIError.from("BAD_REQUEST", {
+          code: "INVALID_PASSWORD",
+          message: "Invalid password",
+        });
+      }
+    }),
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/change-password" || isAPIError(ctx.context.returned)) return;
       const userId = ctx.context.session?.user.id;
