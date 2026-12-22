@@ -13,15 +13,20 @@ const MESSAGES: Record<ActionError | "network", string> = {
 
 const warn = (e: BeforeUnloadEvent) => e.preventDefault();
 let unsaved = 0;
+let last: Promise<unknown> = Promise.resolve();
 
 /**
- * Changes go one after another, and closing the tab would lose those still waiting. Counted
- * for the whole app, since the row or the page they came from may be gone by then.
+ * Does each piece of `work` once the one before has ended. Next also sends actions one by
+ * one, but after moving to another page it no longer waits for the one on its way. Closing
+ * the tab would lose those still waiting, so it asks first. For the whole app, since the row
+ * or the page they came from may be gone by then.
  */
-async function guarded<T>(work: () => Promise<T>): Promise<T> {
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
   if (unsaved++ === 0) window.addEventListener("beforeunload", warn);
+  const mine = last.then(work);
+  last = mine.catch(() => {});
   try {
-    return await work();
+    return await mine;
   } finally {
     if (--unsaved === 0) window.removeEventListener("beforeunload", warn);
   }
@@ -45,7 +50,7 @@ export function useSave() {
   async function save(action: () => Promise<ActionResult>): Promise<ActionResult | null> {
     setError(null);
     setWaiting((n) => n + 1);
-    const result = await guarded(action).catch(() => null);
+    const result = await inTurn(action).catch(() => null);
     setWaiting((n) => n - 1);
     if (!result?.ok) setError(MESSAGES[result?.error ?? "network"]);
     return result;

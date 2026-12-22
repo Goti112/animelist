@@ -68,7 +68,8 @@ export async function mergeImportedEntry(
         scoreX10: sql`COALESCE(${local.scoreX10}, excluded.score_x10)`,
         startedAt: sql`CASE WHEN ${fillsStart} THEN excluded.started_at ELSE ${local.startedAt} END`,
         finishedAt: sql`CASE WHEN ${fillsFinish} THEN excluded.finished_at ELSE ${local.finishedAt} END`,
-        updatedAt: sql`now()`,
+        // Not now(), when the batch began: the user may have changed the show since.
+        updatedAt: sql`clock_timestamp()`,
       },
       setWhere: sql`${advances} OR ${fillsGap}`,
     })

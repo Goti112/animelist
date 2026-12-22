@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { listEntries, type ListEntry } from "@/db/schema";
@@ -178,5 +178,19 @@ describe("statusChangedAt", () => {
     const local = { progress: 1, statusChangedAt: OLD };
     expect((await merge(12, local, { progress: 3 })).row.statusChangedAt).toEqual(OLD);
     expect((await merge(12, local, { scoreX10: 80 })).row.statusChangedAt).toEqual(OLD);
+  });
+});
+
+it("dates its change when it happens, not when the batch began", async () => {
+  // The database takes its clock from here.
+  vi.useRealTimers();
+  const animeId = await addAnime(db, 24);
+  await db.insert(listEntries).values({ userId: "a", animeId, status: "watching", progress: 1 });
+  await db.transaction(async (tx) => {
+    const [{ began }] = (await tx.execute<{ began: string }>(sql`select now()::text as began`)).rows;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await mergeImportedEntry(tx, "a", { id: animeId, episodes: 24 }, imported({ progress: 9 }));
+    const [row] = await tx.select().from(listEntries).where(eq(listEntries.animeId, animeId));
+    expect(row.updatedAt.getTime()).toBeGreaterThan(new Date(began).getTime() + 40);
   });
 });

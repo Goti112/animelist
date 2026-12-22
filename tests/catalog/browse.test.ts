@@ -8,6 +8,7 @@ import {
   getGenres,
   getSeasonShows,
   findSimilar,
+  getBestKnown,
   getUnstarted,
   nextEpisode,
   shiftSeason,
@@ -127,7 +128,7 @@ describe("nextEpisode", () => {
   });
 });
 
-describe("findSimilar and getUnstarted", () => {
+describe("getBestKnown, findSimilar and getUnstarted", () => {
   it("weighs shared genres and how known a show is, leaving out what one has seen", async () => {
     await addPeople(db, "me");
     const [a, b, c] = await db
@@ -149,7 +150,10 @@ describe("findSimilar and getUnstarted", () => {
     await list(db, "me", await add("Mine", [a, b], { popularity: 500 }));
 
     const similar = async (userId: string | null = null) =>
-      getUnstarted(db, await findSimilar(db, id), { userId, limit: 4 });
+      getUnstarted(db, findSimilar({ id, genres: ["A", "B"] }, await getBestKnown(db)), {
+        userId,
+        limit: 4,
+      });
     expect(titles(await similar("id-me"))).toEqual([
       "Broader", "Same, big", "One in common", "Same, small",
     ]);

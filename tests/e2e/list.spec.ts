@@ -219,8 +219,33 @@ test("a slow save holds nothing up: more taps count and other pages open", async
   await expect(async () => {
     const other = await page.context().newPage();
     await other.goto("/list");
-    const row = await other.getByRole("listitem").innerText();
+    const row = await other
+      .getByRole("listitem")
+      .innerText({ timeout: 1000 })
+      .catch(() => "");
     await other.close();
     expect(row).toContain("2 / ?");
   }).toPass({ timeout: 20_000 });
+});
+
+test("changes arrive in the order they were made, even after moving on", async ({ page }) => {
+  await signUp(page);
+  await openFromSearch(page, "one piece", /ONE PIECE/);
+  await saved(page, () => page.getByRole("button", { name: "Add to list", exact: true }).click());
+  let posts = 0;
+  await page.route("**/*", async (route) => {
+    // The first is by far the slowest.
+    if (route.request().method() === "POST" && ++posts === 1) {
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+    await route.continue().catch(() => {});
+  });
+  await page.getByLabel("Score", { exact: true }).selectOption("8");
+  await page.getByLabel("Score", { exact: true }).selectOption("9");
+  await page.getByRole("banner").getByRole("link", { name: "Season" }).click();
+  await expect(page).toHaveURL(/\/season/, { timeout: 3000 });
+  await expect.poll(() => posts, { timeout: 15_000 }).toBe(2);
+  await page.waitForLoadState("networkidle");
+  await page.goto("/list?status=planning");
+  await expect(page.getByLabel("Score", { exact: true })).toHaveValue("9");
 });
