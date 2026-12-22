@@ -50,7 +50,7 @@ Lo que decidí por mi cuenta desde el 2026-12-22, para que puedas cambiarlo. Lo 
 
 ## Al publicar
 
-1. Aplicar las migraciones 0003 a 0009 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices.
+1. Aplicar las migraciones 0003 a 0009 a producción **antes** de fusionar. Solo añaden columnas, tablas e índices. Van todas juntas, así que las listas y las fichas esperan unos segundos: mejor a una hora tranquila y sin importaciones en marcha.
 2. Fusionar y esperar al despliegue.
 3. Lanzar `sync-catalog-full`: hasta que termine, la búsqueda ordena mal porque falta la popularidad.
 4. Recomendable: en el cortafuegos de Vercel, limitar las peticiones a rutas que contengan `/opengraph-image`. Cada una dibuja la imagen de nuevo, porque guardarla la dejaría visible después de hacer privado el perfil.
