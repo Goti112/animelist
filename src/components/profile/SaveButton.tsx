@@ -6,6 +6,7 @@ import {
   saveFavoritesAction,
   setVisibilityAction,
 } from "@/app/u/[username]/actions";
+import { ErrorToast } from "@/components/list/useSave";
 
 type Save = (action: () => Promise<ProfileActionResult>) => void;
 
@@ -29,9 +30,7 @@ export function SaveProvider({ children }: { children: ReactNode }) {
     <SaveContext value={{ pending, save }}>
       {children}
       {failed && (
-        <p role="alert" className="text-sm text-red-600">
-          Couldn&apos;t save. Reload the page and try again.
-        </p>
+        <ErrorToast message="Couldn't save. Reload the page and try again." />
       )}
     </SaveContext>
   );
@@ -40,10 +39,12 @@ export function SaveProvider({ children }: { children: ReactNode }) {
 function SaveButton({
   action,
   label,
+  className = "",
   children,
 }: {
   action: () => Promise<ProfileActionResult>;
   label?: string;
+  className?: string;
   children: ReactNode;
 }) {
   const context = use(SaveContext);
@@ -54,7 +55,7 @@ function SaveButton({
       onClick={() => context.save(action)}
       disabled={context.pending}
       aria-label={label}
-      className="rounded border px-2 py-1 text-sm disabled:opacity-50"
+      className={`btn btn-sm ${className}`}
     >
       {children}
     </button>
@@ -73,14 +74,16 @@ export function VisibilityToggle({ isPublic }: { isPublic: boolean }) {
 export function FavoritesButton({
   animeIds,
   label,
+  className,
   children,
 }: {
   animeIds: number[];
   label: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <SaveButton action={() => saveFavoritesAction(animeIds)} label={label}>
+    <SaveButton action={() => saveFavoritesAction(animeIds)} label={label} className={className}>
       {children}
     </SaveButton>
   );

@@ -26,6 +26,7 @@ async function run<T>(
     if (!parsed.success) return { ok: false, error: "invalid" };
     if (!(await change(userId, parsed.data))) return { ok: false, error: "not_found" };
     revalidatePath("/u/[username]", "page");
+    revalidatePath("/settings");
     return { ok: true };
   } catch (error) {
     if (error instanceof UnauthorizedError) return { ok: false, error: "unauthorized" };
