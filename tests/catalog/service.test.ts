@@ -181,6 +181,15 @@ describe("searchCatalog", () => {
     expect(calls.search).toBe(0);
   });
 
+  it("leaves out adult shows and still asks AniList when only those match", async () => {
+    for (let id = 1; id <= 5; id++) await store(media(id, `Gundam ${id}`, { isAdult: true }));
+    await store(media(6, "Gundam 6"));
+    const { client, calls } = fakeClient([]);
+    const results = await searchCatalog(db, client, "gundam");
+    expect(results.map((a) => a.anilistId)).toEqual([6]);
+    expect(calls.search).toBe(1);
+  });
+
   it("returns at most 20 local hits", async () => {
     for (let id = 1; id <= 21; id++) await store(media(id, `Gundam ${id}`));
     expect(await searchCatalog(db, fakeClient([]).client, "gundam")).toHaveLength(20);

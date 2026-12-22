@@ -98,10 +98,13 @@ function searchLocal(db: Db, query: string): Promise<Anime[]> {
     .select()
     .from(anime)
     .where(
-      or(
-        ilike(anime.titleRomaji, pattern),
-        ilike(anime.titleEnglish, pattern),
-        ilike(anime.titleNative, pattern),
+      and(
+        eq(anime.isAdult, false),
+        or(
+          ilike(anime.titleRomaji, pattern),
+          ilike(anime.titleEnglish, pattern),
+          ilike(anime.titleNative, pattern),
+        ),
       ),
     )
     .orderBy(sql`${anime.averageScore} desc nulls last`, asc(anime.id))
