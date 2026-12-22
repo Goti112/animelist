@@ -1,10 +1,20 @@
 "use client";
 
-import { useOptimistic } from "react";
-import { incrementAction, removeAction, setScoreAction, setStatusAction } from "@/app/list/actions";
+import { useId, useOptimistic, useState } from "react";
+import {
+  incrementAction,
+  removeAction,
+  setCategoryScoreAction,
+  setProgressAction,
+  setScoreAction,
+  setStatusAction,
+} from "@/app/list/actions";
 import type { ListStatus } from "@/db/schema";
 import { LIST_STATUSES, STATUS_LABELS } from "@/lib/list-status";
+import { CATEGORY_LABELS, SCORE_CATEGORIES } from "@/lib/scores";
+import { EpisodeStrip } from "./EpisodeStrip";
 import { applyChange, type EntryChange, type EntryState } from "./optimistic";
+import { ProgressField } from "./ProgressField";
 import { ScorePicker } from "./ScorePicker";
 import { ErrorToast, useSave } from "./useSave";
 
@@ -23,51 +33,110 @@ export function EntryControls({
     applyChange(state, change, episodes),
   );
   const { save, error } = useSave();
+  const [detailed, setDetailed] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const categoriesId = useId();
+  const rated = SCORE_CATEGORIES.filter((category) => shown.categories[category] !== null).length;
+  const finished = episodes !== null && shown.progress >= episodes;
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="flex items-center gap-2">
-        <span className="tabular-nums">
-          {shown.progress} / {episodes ?? "?"}
-        </span>
+    <div className="flex w-full flex-col gap-2.5">
+      <EpisodeStrip progress={shown.progress} episodes={episodes} />
+      <div className="flex flex-wrap items-center gap-2 text-[0.9375rem]">
         <button
           type="button"
+          disabled={finished}
           onClick={() => save(() => incrementAction(animeId), () => apply({ type: "increment" }))}
-          className="rounded-md border px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          className="btn btn-mark btn-sm min-w-12"
         >
           +1
         </button>
-      </span>
-      <select
-        aria-label="Status"
-        value={shown.status}
-        onChange={(e) => {
-          const status = e.target.value as ListStatus;
-          save(() => setStatusAction(animeId, status), () => apply({ type: "status", status }));
-        }}
-        className="rounded-md border bg-background px-2 py-1 text-sm"
-      >
-        {LIST_STATUSES.map((status) => (
-          <option key={status} value={status}>
-            {STATUS_LABELS[status]}
-          </option>
-        ))}
-      </select>
-      <ScorePicker
-        scoreX10={shown.scoreX10}
-        onChange={(score) =>
-          save(() => setScoreAction(animeId, score), () => apply({ type: "score", score }))
-        }
-      />
-      {removable && (
-        <button
-          type="button"
-          onClick={() => save(() => removeAction(animeId))}
-          className="text-sm text-zinc-500 underline"
-        >
-          Remove
-        </button>
+        <ProgressField
+          progress={shown.progress}
+          episodes={episodes}
+          onChange={(progress) =>
+            save(() => setProgressAction(animeId, progress), () =>
+              apply({ type: "progress", progress }),
+            )
+          }
+        />
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Status"
+            value={shown.status}
+            onChange={(e) => {
+              const status = e.target.value as ListStatus;
+              save(() => setStatusAction(animeId, status), () => apply({ type: "status", status }));
+            }}
+            className="field field-sm"
+          >
+            {LIST_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+          <ScorePicker
+            scoreX10={shown.scoreX10}
+            onChange={(score) =>
+              save(() => setScoreAction(animeId, score), () => apply({ type: "score", score }))
+            }
+          />
+          <button
+            type="button"
+            aria-expanded={detailed}
+            aria-controls={categoriesId}
+            onClick={() => setDetailed(!detailed)}
+            className="btn btn-sm font-medium"
+          >
+            Details{rated > 0 && <span className="tabular-nums text-muted">{rated}/4</span>}
+          </button>
+        </span>
+      </div>
+      {detailed && (
+        <div id={categoriesId} className="flex flex-wrap items-end gap-3 rounded-md bg-paper p-3">
+          {SCORE_CATEGORIES.map((category) => (
+            <div key={category} className="flex flex-col gap-1 text-sm">
+              <span aria-hidden className="text-muted">
+                {CATEGORY_LABELS[category]}
+              </span>
+              <ScorePicker
+                label={CATEGORY_LABELS[category]}
+                scoreX10={shown.categories[category]}
+                onChange={(score) =>
+                  save(() => setCategoryScoreAction(animeId, category, score), () =>
+                    apply({ type: "category", category, score }),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
       )}
+      {removable &&
+        (removing ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span>Remove it, with its progress and scores?</span>
+            <button
+              type="button"
+              onClick={() => save(() => removeAction(animeId))}
+              className="btn btn-sm border-danger text-danger"
+            >
+              Remove
+            </button>
+            <button type="button" onClick={() => setRemoving(false)} className="btn btn-sm">
+              Keep it
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setRemoving(true)}
+            className="w-fit text-sm text-muted text-link"
+          >
+            Remove from my list
+          </button>
+        ))}
       <ErrorToast message={error} />
     </div>
   );

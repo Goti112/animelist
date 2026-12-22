@@ -1,16 +1,25 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { EntryRow } from "@/components/list/EntryRow";
+import { ListFilters } from "@/components/list/ListFilters";
+import { StatusTabs } from "@/components/list/StatusTabs";
+import { Empty } from "@/components/ui/Empty";
+import { Pager } from "@/components/ui/Pager";
+import { RowsSkeleton } from "@/components/ui/Skeletons";
 import { getDb } from "@/db/client";
 import type { ListStatus } from "@/db/schema";
-import { EntryRow } from "@/components/list/EntryRow";
-import { StatusTabs } from "@/components/list/StatusTabs";
-import { isListStatus, LIST_STATUSES } from "@/lib/list-status";
+import { isListStatus, STATUS_LABELS } from "@/lib/list-status";
 import { getUserId } from "@/server/auth/session";
-import { getUserList } from "@/server/list/service";
+import { getListPage, LIST_SORTS, type ListSort } from "@/server/list/service";
 import { getProfileByUserId } from "@/server/profiles/service";
 
+export const metadata: Metadata = { title: "My list" };
+
 type SearchParams = PageProps<"/list">["searchParams"];
+
+const isSort = (value: unknown): value is ListSort => LIST_SORTS.includes(value as ListSort);
 
 async function ListContent({ searchParams }: { searchParams: SearchParams }) {
   const userId = await getUserId();
@@ -19,43 +28,69 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
   const profile = await getProfileByUserId(db, userId);
   if (!profile) redirect("/onboarding");
 
-  const { status: requested } = await searchParams;
-  const current: ListStatus = isListStatus(requested) ? requested : "watching";
-  const entries = await getUserList(db, userId);
-  const counts = Object.fromEntries(LIST_STATUSES.map((s) => [s, 0])) as Record<ListStatus, number>;
-  for (const entry of entries) counts[entry.status]++;
-  const shown = entries.filter((entry) => entry.status === current);
+  const params = await searchParams;
+  const status = isListStatus(params.status) ? params.status : "watching";
+  const sort = isSort(params.sort) ? params.sort : "updated";
+  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const list = await getListPage(db, userId, {
+    status,
+    sort,
+    query,
+    page: Number(params.page ?? 1),
+  });
+  const href = (next: ListStatus | null, page = 1) => {
+    const search = new URLSearchParams({ status: next ?? status });
+    if (sort !== "updated") search.set("sort", sort);
+    if (query && next === status) search.set("q", query);
+    if (page > 1) search.set("page", String(page));
+    return `/list?${search}`;
+  };
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">
-        <Link href={`/u/${profile.username}`} className="hover:underline">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h1 className="page-title">My list</h1>
+        <Link href={`/u/${profile.username}`} className="text-link">
           @{profile.username}
         </Link>
-      </h1>
-      {entries.length === 0 ? (
-        <p className="mt-4 text-zinc-600 dark:text-zinc-400">
-          Your list is empty.{" "}
-          <Link href="/search" className="underline">
-            Find something to watch
-          </Link>{" "}
-          or{" "}
-          <Link href="/import" className="underline">
-            Import your list from MyAnimeList or AniList
-          </Link>
-        </p>
+      </div>
+      {Object.values(list.counts).every((n) => n === 0) ? (
+        <div className="mt-8">
+          <Empty title="Your list is empty">
+            <p>Bring the one you already have, or start with something you are watching now.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/import" className="btn btn-primary">
+                Import your list from MyAnimeList or AniList
+              </Link>
+              <Link href="/season" className="btn">
+                See this season
+              </Link>
+            </div>
+          </Empty>
+        </div>
       ) : (
-        <div className="mt-6">
-          <StatusTabs current={current} counts={counts} />
-          {shown.length ? (
-            <ul className="divide-y">
-              {shown.map((entry) => (
+        <div className="mt-6 flex flex-col gap-4">
+          <StatusTabs current={status} counts={list.counts} href={href} />
+          <ListFilters key={`${status} ${sort} ${query}`} status={status} sort={sort} query={query} />
+          {list.entries.length ? (
+            <ul className="divide-y border-t">
+              {list.entries.map((entry) => (
                 <EntryRow key={entry.id} entry={entry} />
               ))}
             </ul>
+          ) : query ? (
+            <Empty title={`Nothing matches “${query}”`}>
+              <p>
+                It may be in another section.{" "}
+                <Link href={`/search?q=${encodeURIComponent(query)}`} className="text-link">
+                  Search the whole catalog
+                </Link>
+              </p>
+            </Empty>
           ) : (
-            <p className="py-6 text-zinc-500">Nothing here yet.</p>
+            <Empty title={`Nothing under ${STATUS_LABELS[status].toLowerCase()} yet`} />
           )}
+          <Pager page={list.page} pageCount={list.pageCount} href={(page) => href(status, page)} />
         </div>
       )}
     </>
@@ -64,8 +99,8 @@ async function ListContent({ searchParams }: { searchParams: SearchParams }) {
 
 export default function ListPage({ searchParams }: PageProps<"/list">) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+    <main className="page">
+      <Suspense fallback={<RowsSkeleton />}>
         <ListContent searchParams={searchParams} />
       </Suspense>
     </main>
