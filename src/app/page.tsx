@@ -30,10 +30,14 @@ async function Dashboard({ userId }: { userId: string }) {
     getAiringThisWeek(db, now),
     getFeed(db, userId),
   ]);
-  // With nothing begun, what they plan to watch comes instead.
-  const planned = watching.entries.length
-    ? null
-    : await getListPage(db, userId, { status: "planning" });
+  // The places left go to what they plan to watch. In the same list, so that beginning one
+  // moves its row instead of making it anew, which would lose what was still being saved.
+  const planned =
+    watching.entries.length < CONTINUE
+      ? (await getListPage(db, userId, { status: "planning" })).entries
+      : [];
+  const shows = [...watching.entries, ...planned].slice(0, CONTINUE);
+  const { counts } = watching;
   const entries = await getEntriesFor(db, userId, airing.map((show) => show.id));
   const upcoming = airing
     .filter((show) => entries.get(show.id)?.status === "watching")
@@ -43,30 +47,30 @@ async function Dashboard({ userId }: { userId: string }) {
     <main className="page grid content-start gap-x-12 gap-y-12 md:grid-cols-[1fr_20rem]">
       <section aria-label="Keep watching" className="min-w-0">
         <h1 className="page-title">Keep watching</h1>
-        {watching.entries.length ? (
+        {shows.length ? (
           <>
+            {!counts.watching && (
+              <p className="mt-2 text-muted">
+                You aren&apos;t watching anything right now. Press +1 to begin one of your plans.
+              </p>
+            )}
             <ul className="mt-4 divide-y border-y">
-              {watching.entries.slice(0, CONTINUE).map((entry) => (
+              {shows.map((entry) => (
                 <EntryRow key={entry.id} entry={entry} />
               ))}
             </ul>
-            <Link href="/list" className="btn btn-sm mt-4">
-              Everything you are watching ({watching.counts.watching})
-            </Link>
-          </>
-        ) : planned?.entries.length ? (
-          <>
-            <p className="mt-2 text-muted">
-              You aren&apos;t watching anything right now. Press +1 to begin one of your plans.
-            </p>
-            <ul className="mt-4 divide-y border-y">
-              {planned.entries.slice(0, CONTINUE).map((entry) => (
-                <EntryRow key={entry.id} entry={entry} />
-              ))}
-            </ul>
-            <Link href="/list?status=planning" className="btn btn-sm mt-4">
-              Everything you plan to watch ({planned.counts.planning})
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {counts.watching > 0 && (
+                <Link href="/list?status=watching" className="btn btn-sm">
+                  Everything you are watching ({counts.watching})
+                </Link>
+              )}
+              {planned.length > 0 && (
+                <Link href="/list?status=planning" className="btn btn-sm">
+                  Everything you plan to watch ({counts.planning})
+                </Link>
+              )}
+            </div>
           </>
         ) : (
           <div className="mt-6">

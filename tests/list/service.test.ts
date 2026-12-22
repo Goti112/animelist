@@ -371,9 +371,12 @@ describe("getListPage", () => {
     return { ...page, titles: page.entries.map((e) => e.anime.titleRomaji) };
   };
 
-  it("without a section opens the first with something", async () => {
+  it("without a section opens what they watch, else what they plan, else whatever there is", async () => {
     expect((await open({ status: null })).status).toBe("watching");
     await show("Dropped", 1, { status: "dropped" });
+    expect((await open({ status: null })).status).toBe("dropped");
+    await show("Done", 1);
+    expect((await open({ status: null })).status).toBe("completed");
     await show("Planned", 2, { status: "planning" });
     expect(await open({ status: null })).toMatchObject({ status: "planning", titles: ["Planned"] });
     await show("Now", 3, { status: "watching" });

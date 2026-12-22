@@ -330,7 +330,7 @@ export function clampPage(page: number, pageCount: number): number {
   return Number.isInteger(page) ? Math.min(Math.max(page, 1), pageCount) : 1;
 }
 
-/** With no `status` it is the first section with something in it, in tab order. */
+/** Without a `status`, what they watch, else what they plan to, else whatever there is. */
 export async function getListPage(
   db: Db,
   userId: string,
@@ -348,7 +348,8 @@ export async function getListPage(
     .groupBy(listEntries.status);
   const counts = Object.fromEntries(LIST_STATUSES.map((s) => [s, 0])) as Record<ListStatus, number>;
   for (const row of countRows) counts[row.status] = row.n;
-  const status = wanted ?? LIST_STATUSES.find((s) => counts[s] > 0) ?? "watching";
+  const usual: ListStatus[] = ["watching", "planning", ...LIST_STATUSES];
+  const status = wanted ?? usual.find((s) => counts[s] > 0) ?? "watching";
 
   const filter = withoutNulls(query).trim();
   const pattern = `%${filter.replace(/[\\%_]/g, "\\$&")}%`;

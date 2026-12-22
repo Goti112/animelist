@@ -57,3 +57,28 @@ test("a new profile says how to begin, not a page of zeros", async ({ page }) =>
   await expect(page.getByRole("link", { name: "Import your list" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Stats" })).toHaveCount(0);
 });
+
+test("beginning one plan at home leaves the others there, and a failed save says so", async ({
+  page,
+}) => {
+  await signUp(page);
+  for (const [query, title] of [["frieren", /Frieren/], ["one piece", /ONE PIECE/]] as const) {
+    await page.goto(`/search?q=${query}`);
+    const show = page.getByRole("listitem").filter({ hasText: title }).first();
+    await show.getByRole("button", { name: "Add to list" }).click();
+    await expect(show.getByText("On your list")).toBeVisible();
+  }
+  await page.goto("/");
+  const row = (title: RegExp) =>
+    page.locator("main:visible").getByRole("region", { name: "Keep watching" })
+      .getByRole("listitem").filter({ hasText: title });
+  let posts = 0;
+  await page.route("http://localhost:3000/", (route) =>
+    route.request().method() === "POST" && ++posts === 2 ? route.abort() : route.continue(),
+  );
+  await row(/Frieren/).getByRole("button", { name: "+1" }).click();
+  await row(/ONE PIECE/).getByRole("button", { name: "+1" }).click();
+  await expect(row(/ONE PIECE/).getByText("Couldn't save.")).toBeVisible();
+  await expect(row(/Frieren/).getByLabel("Status")).toHaveValue("watching");
+  await expect(row(/ONE PIECE/).getByLabel("Status")).toHaveValue("planning");
+});
