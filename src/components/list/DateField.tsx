@@ -23,10 +23,11 @@ export function DateField({
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
 
-  // A date typed before the scripts loaded was never saved: don't show it as if it was.
+  // A date left before the scripts loaded was never saved: don't show it as if it was.
+  // One still being typed stays, as leaving the field will save it.
   const reset = useCallback(
     (input: HTMLInputElement) => {
-      input.value = value ?? "";
+      if (input !== document.activeElement) input.value = value ?? "";
       return () => setError(null);
     },
     [value],

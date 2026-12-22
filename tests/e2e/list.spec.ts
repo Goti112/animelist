@@ -179,10 +179,13 @@ test("correct the dates of a show, and browse its genre", async ({ page }) => {
   await expect(page.getByLabel("Finished")).toHaveValue("2026-02-01");
 
   // A wrong date says so, saves nothing and lets go of the keyboard.
-  await page.getByLabel("Finished").fill("2025-01-01");
-  await page.getByLabel("Finished").press("Shift+Tab");
-  await page.getByLabel("Finished").blur();
-  await expect(page.getByText("That is before the start.")).toBeVisible();
+  await expect(async () => {
+    // Left before the page is ready after the reload, it goes back to the saved one.
+    await page.getByLabel("Finished").fill("2025-01-01");
+    await page.getByLabel("Finished").press("Shift+Tab");
+    await page.getByLabel("Finished").blur();
+    await expect(page.getByText("That is before the start.")).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await expect(page.getByLabel("Finished")).not.toBeFocused();
   await page.getByLabel("Finished").fill("2026-02-01");
   await page.getByLabel("Finished").blur();
@@ -304,7 +307,13 @@ test("a choice made before the scripts load does not stay as if it were saved", 
   await page.reload({ waitUntil: "commit" });
   await page.getByLabel("Status").selectOption("dropped");
   await page.getByLabel("Started").fill("2020-01-02");
+  await page.getByLabel("Finished").fill("2020-03-04");
   release();
   await expect(page.getByLabel("Status")).toHaveValue(before);
   await expect(page.getByLabel("Started")).not.toHaveValue("2020-01-02");
+  // Still being typed: kept, and saved on leaving it.
+  await expect(page.getByLabel("Finished")).toHaveValue("2020-03-04");
+  await saved(page, () => page.getByLabel("Finished").blur());
+  await page.reload();
+  await expect(page.getByLabel("Finished")).toHaveValue("2020-03-04");
 });
