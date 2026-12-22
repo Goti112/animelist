@@ -1,6 +1,6 @@
 # Perfil, favoritos y estadísticas: diseño (plan 3)
 
-Fecha: 2026-12-22 · Estado: borrador para aprobación del usuario. Desarrolla el objetivo 4 ("Perfil público") de `2026-12-17-anime-list-design.md`.
+Fecha: 2026-12-22 · Estado: aprobado por el usuario (2026-12-22). Desarrolla el objetivo 4 ("Perfil público") de `2026-12-17-anime-list-design.md`.
 
 ## Por qué
 
