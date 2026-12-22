@@ -55,7 +55,10 @@ export const listEntries = pgTable(
     animationX10: smallint("animation_x10"),
     musicX10: smallint("music_x10"),
     charactersX10: smallint("characters_x10"),
+    /** Unused. To be dropped once no deployed version selects it. */
     isFavorite: boolean("is_favorite").notNull().default(false),
+    /** 1–10 for the user's favourites, in the order shown; gaps are fine. */
+    favoritePosition: smallint("favorite_position"),
     startedAt: date("started_at"),
     finishedAt: date("finished_at"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -63,8 +66,10 @@ export const listEntries = pgTable(
   },
   (t) => [
     unique("list_entries_user_anime_unique").on(t.userId, t.animeId),
+    unique("list_entries_user_favorite_unique").on(t.userId, t.favoritePosition),
     index("list_entries_user_status_idx").on(t.userId, t.status),
     check("list_entries_progress_check", sql`${t.progress} >= 0`),
+    check("list_entries_favorite_check", sql`${t.favoritePosition} BETWEEN 1 AND 10`),
     check("list_entries_score_check", validScore(t.scoreX10)),
     check("list_entries_story_check", validScore(t.storyX10)),
     check("list_entries_animation_check", validScore(t.animationX10)),
