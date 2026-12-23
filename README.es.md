@@ -48,7 +48,11 @@ Apunta lo que ves, puntúalo con más matiz que del 1 al 10 y mira cuánto coinc
 - **AniList puede caerse y la lista sigue funcionando.** El catálogo se copia en nuestra base de datos, y las tareas de fondo comparten un límite de 20 peticiones por minuto.
 - **La compatibilidad es una correlación.** Alguien exigente y alguien generoso que prefieren las mismas series también coinciden. Hacen falta al menos 5 series puntuadas en común.
 
-Está hecha con Next.js, Postgres (Neon) y Drizzle, Better Auth y Vercel Workflow, y se prueba con Vitest, PGlite y Playwright. Los diseños originales y las decisiones tomadas están en [`docs/`](docs).
+Está hecha con Next.js, Postgres (Neon) y Drizzle, Better Auth y Vercel Workflow, y se prueba con Vitest, PGlite y Playwright.
+
+## Cómo se ha hecho
+
+He usado IA como apoyo para escribir el código. En cada pull request, el CI pasa el linter, la comprobación de tipos y las pruebas unitarias, de integración y de navegador.
 
 ## Ponerla en marcha
 
@@ -67,7 +71,7 @@ Las variables de entorno, las pruebas y el despliegue se explican en el [README 
 
 ## Contribuir
 
-Se aceptan issues y pull requests. Trabaja en una rama: `main` se publica en producción.
+Se aceptan issues y pull requests. Trabaja en una rama: `main` se publica en producción. Las reglas de negocio van en `src/server/` y cada cambio del esquema necesita una migración (`npm run db:generate`). Antes de abrir un pull request, pasa `npm run lint`, `npm run typecheck` y `npm test`.
 
 ## Créditos y licencia
 

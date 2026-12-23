@@ -81,7 +81,9 @@ Someone strict and someone generous who prefer the same shows still match. It ta
 | **Vercel Workflow** | Imports take minutes and must survive restarts and rate limits. |
 | **Vitest** + **PGlite**, **Playwright** | Services are tested on an in-memory Postgres with the real migrations; the browser tests drive a production build. |
 
-The original designs and the decisions behind them are in [`docs/`](docs), most of them in Spanish.
+## How it was built
+
+I used AI as support for writing the code. CI runs the linter, the type checker and the unit, integration and browser tests on every pull request.
 
 ## Local setup
 
@@ -160,7 +162,7 @@ npx workflow inspect runs --backend vercel   # follow it
 
 ## Contributing
 
-Issues and pull requests are welcome. Work on a branch: `main` deploys to production.
+Issues and pull requests are welcome. Work on a branch: `main` deploys to production. Business rules go in `src/server/`, and a schema change needs a migration (`npm run db:generate`). Before opening a pull request, run `npm run lint`, `npm run typecheck` and `npm test`.
 
 ## Known limits
 
