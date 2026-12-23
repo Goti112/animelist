@@ -6,8 +6,7 @@ node_modules
 test-results
 playwright-report
 .vercel
-AGENTS.md
-CLAUDE.md
+.claude/settings.local.json
 next-env.d.ts
 *.tsbuildinfo
 .workflow-data
