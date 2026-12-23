@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   DATABASE_URL: postgres://postgres:postgres@localhost:5432/animelist
   TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/animelist
