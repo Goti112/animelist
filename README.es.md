@@ -52,15 +52,15 @@ Está hecha con Next.js, Postgres (Neon) y Drizzle, Better Auth y Vercel Workflo
 
 ## Cómo se ha hecho
 
-Hecha con [Claude Code](https://claude.com/claude-code) como asistente de programación. En cada pull request, el CI pasa el linter, la comprobación de tipos y las pruebas unitarias, de integración y de navegador.
-
-Claude propuso las opciones y escribió buena parte del código. Entre las decisiones que tomé yo:
+Algunas de las decisiones que tomé:
 
 - **Neon y Better Auth en vez de Supabase**, para tener las cuentas y los permisos en el código y la base de datos de la propia app.
 - **Workflows duraderos para importar**, en vez de una sola función en segundo plano que un despliegue podría cortar a medias.
 - **Una parte del límite de AniList reservada para quien busca**, más una copia propia del catálogo, para que una importación grande no bloquee a nadie.
 - **Las series para adultos, ocultas a las visitas en todo el perfil**, estadísticas incluidas.
 - **La interfaz en inglés**.
+
+Usé IA como apoyo para escribir el código. En cada pull request, el CI pasa el linter, la comprobación de tipos y las pruebas unitarias, de integración y de navegador.
 
 ## Ponerla en marcha
 
