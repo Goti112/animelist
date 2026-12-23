@@ -85,6 +85,14 @@ Someone strict and someone generous who prefer the same shows still match. It ta
 
 Built with [Claude Code](https://claude.com/claude-code) as a coding assistant. CI runs the linter, the type checker and the unit, integration and browser tests on every pull request.
 
+Claude proposed the options and wrote much of the code. Among the decisions I made:
+
+- **Neon and Better Auth over Supabase**, to keep accounts and permissions in the app's own code and database.
+- **Durable workflows for imports**, over a single background function that a deployment could cut halfway.
+- **A share of AniList's limit kept for people searching**, plus our own copy of the catalog, so a big import never blocks anyone.
+- **Adult shows hidden from visitors everywhere on a profile**, its stats included.
+- **An interface in English**.
+
 ## Local setup
 
 Requires Node 22+ and Docker.
