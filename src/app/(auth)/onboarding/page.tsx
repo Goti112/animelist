@@ -2,12 +2,15 @@
 
 import { useActionState } from "react";
 import { useNextPath } from "@/components/auth/useNextPath";
+import { useReady } from "@/components/ui/useReady";
 import { withNext } from "@/lib/next-path";
 import { chooseUsername } from "./actions";
 
 export default function OnboardingPage() {
   const [problem, action, pending] = useActionState(chooseUsername, null);
   const next = useNextPath();
+  // Sent before the scripts run, the form would not say which page to go back to.
+  const ready = useReady();
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
@@ -37,7 +40,7 @@ export default function OnboardingPage() {
             {problem.message}
           </p>
         )}
-        <button disabled={pending} className="btn btn-primary">
+        <button disabled={!ready || pending} className="btn btn-primary">
           Continue
         </button>
       </form>

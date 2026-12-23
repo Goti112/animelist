@@ -222,3 +222,20 @@ test.describe("before the scripts load", () => {
     });
   }
 });
+
+test("choosing a username before the page's scripts load still leads back to the show", async ({
+  page,
+}) => {
+  await asOwnVisitor(page);
+  await page.goto("/sign-up?next=%2Fanime%2F154587");
+  await page.getByLabel("Email").fill(`quick${Date.now()}@test.dev`);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.route("**/*.js*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByLabel("Username").fill(`q${Date.now()}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL("/anime/154587");
+});
